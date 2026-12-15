@@ -191,3 +191,25 @@ def test_gemini_parser_uses_exact_library_macros(client: TestClient):
         item_brezel = body["items"][1]
         assert item_brezel["source"] == "ai_estimate"
         assert item_brezel["kcal"] == round(270 * 0.85, 1)
+
+
+def test_quick_empty_entry_and_smart_quick_add(client: TestClient):
+    today = date.today().isoformat()
+    res = client.post(
+        "/api/logs",
+        json={
+            "log_date": today,
+            "meal_type": "snack",
+            "grams": 0,
+            "kcal": 450,
+            "protein_g": 35,
+            "source": "quick_entry",
+        },
+    )
+    assert res.status_code == 201
+    data = res.json()
+    assert data["food_name"] == "Quick entry"
+    assert data["grams"] == 0.0
+    assert data["kcal"] == 450.0
+    assert data["protein_g"] == 35.0
+

@@ -1,77 +1,125 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
-  background: #0b1120;
-  color: #e2e8f0;
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #f6f7f9;
+  color: #0f172a;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
 .card {
-  background: rgba(15, 23, 42, 0.92);
-  border: 1px solid rgba(51, 65, 85, 0.7);
-  border-radius: 1rem;
+  background: #ffffff;
+  border: 1px solid #eceef2;
+  border-radius: 1.25rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 4px 16px rgba(15, 23, 42, 0.02);
 }
 
-.input-dark {
-  background: #0f172a;
-  border: 1px solid #334155;
-  color: #f8fafc;
-  border-radius: 0.65rem;
-  padding: 0.55rem 0.75rem;
-  font-size: 0.92rem;
+.input-clean {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  border-radius: 0.85rem;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.95rem;
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
-.input-dark:focus {
+.input-clean::placeholder {
+  color: #94a3b8;
+}
+
+.input-clean:focus {
+  background: #ffffff;
   border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
 }
 
 .btn-primary {
-  background: #10b981;
-  color: #052e16;
+  background: #0f172a;
+  color: #ffffff;
   font-weight: 600;
-  border-radius: 0.65rem;
-  padding: 0.55rem 1rem;
+  border-radius: 0.85rem;
+  padding: 0.65rem 1.25rem;
   transition: background 0.15s ease, transform 0.08s ease;
 }
 
 .btn-primary:hover {
-  background: #34d399;
+  background: #1e293b;
 }
 
 .btn-primary:active {
   transform: scale(0.98);
 }
 
-.btn-secondary {
-  background: #1e293b;
-  color: #e2e8f0;
-  border: 1px solid #334155;
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-accent {
+  background: #10b981;
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 0.85rem;
+  padding: 0.65rem 1.4rem;
+  transition: background 0.15s ease, transform 0.08s ease;
+}
+
+.btn-accent:hover {
+  background: #059669;
+}
+
+.btn-accent:active {
+  transform: scale(0.98);
+}
+
+.btn-soft {
+  background: #f1f5f9;
+  color: #334155;
   font-weight: 500;
-  border-radius: 0.65rem;
-  padding: 0.5rem 0.85rem;
+  border-radius: 0.85rem;
+  padding: 0.55rem 0.95rem;
   transition: background 0.15s ease;
 }
 
-.btn-secondary:hover {
-  background: #334155;
+.btn-soft:hover {
+  background: #e2e8f0;
 }
 
-.progress-track {
-  background: #1e293b;
+.pill-quick {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 500;
   border-radius: 9999px;
-  overflow: hidden;
-  height: 0.55rem;
+  padding: 0.35rem 0.8rem;
+  transition: all 0.15s ease;
 }
 
-.progress-fill {
-  height: 100%;
-  border-radius: 9999px;
-  transition: width 0.25s ease;
+.pill-quick:hover {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.ring-svg {
+  transform: rotate(-90deg);
+}
+
+.ring-track {
+  fill: none;
+  stroke: #f1f5f9;
+}
+
+.ring-progress {
+  fill: none;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nav-btn {
@@ -80,28 +128,15 @@ body {
 }
 
 .nav-btn.active {
-  color: #10b981;
+  color: #0f172a;
   font-weight: 600;
 }
 
-.mic-active {
-  animation: pulse-mic 1.2s infinite;
-  background: #ef4444 !important;
-  color: #fff !important;
-  border-color: #f87171 !important;
+.log-row {
+  cursor: pointer;
+  transition: background 0.12s ease;
 }
 
-@keyframes pulse-mic {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
-  50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
-}
-
-/* Scrollbar polish */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-thumb {
-  background: #334155;
-  border-radius: 9999px;
+.log-row:hover {
+  background: #f8fafc;
 }

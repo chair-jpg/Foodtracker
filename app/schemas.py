@@ -99,7 +99,7 @@ class FoodLogCreate(BaseModel):
     meal_type: MealType = "snack"
     food_id: int | None = None
     food_name: str | None = Field(default=None, max_length=180)
-    grams: float = Field(..., gt=0)
+    grams: float = Field(default=0.0, ge=0)
     # Optional overrides; if food_id is provided and macros omitted, auto-computed from Food
     kcal: float | None = Field(default=None, ge=0)
     protein_g: float | None = Field(default=None, ge=0)

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#ffffff" />
   <title>FoodTracker</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
@@ -14,332 +14,321 @@
 <body class="min-h-screen pb-24">
 
   <!-- Login Overlay (only shown if APP_PASSWORD is enabled) -->
-  <div id="login-overlay" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur flex items-center justify-center p-4">
+  <div id="login-overlay" class="hidden fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="card w-full max-w-sm p-6 space-y-4">
       <div class="text-center">
-        <h1 class="text-xl font-bold text-white">FoodTracker</h1>
-        <p class="text-sm text-slate-400 mt-1">Enter your personal passphrase</p>
+        <h1 class="text-lg font-semibold text-slate-900">FoodTracker</h1>
+        <p class="text-xs text-slate-500 mt-1">Enter your passphrase</p>
       </div>
       <form id="login-form" class="space-y-3">
-        <input id="login-password" type="password" class="input-dark w-full" placeholder="Passphrase / PIN" autocomplete="current-password" required />
-        <p id="login-error" class="text-xs text-rose-400 hidden"></p>
+        <input id="login-password" type="password" class="input-clean w-full" placeholder="Passphrase" autocomplete="current-password" required />
+        <p id="login-error" class="text-xs text-rose-600 hidden"></p>
         <button type="submit" class="btn-primary w-full">Unlock</button>
       </form>
     </div>
   </div>
 
-  <!-- Toast Notification -->
-  <div id="toast" class="hidden fixed top-4 right-4 z-50 px-4 py-2.5 rounded-xl text-sm font-medium shadow-xl border"></div>
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed top-4 right-4 z-50 px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg border"></div>
 
-  <!-- Top Header -->
-  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800/80">
-    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5">
-        <img src="/static/icon.svg" alt="Logo" class="w-7 h-7" />
-        <span class="font-bold text-base tracking-tight text-white">FoodTracker</span>
-        <span id="gemini-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Gemini</span>
-      </div>
-
-      <!-- Date Navigation -->
+  <!-- Minimal Header -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur border-b border-slate-200/70">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <span class="font-semibold text-base tracking-tight text-slate-900">FoodTracker</span>
       <div class="flex items-center gap-1.5">
-        <button id="prev-day-btn" class="btn-secondary !px-2.5 !py-1.5 text-xs" title="Previous day">◀</button>
-        <input id="date-picker" type="date" class="input-dark !py-1 !px-2 text-xs font-medium" />
-        <button id="next-day-btn" class="btn-secondary !px-2.5 !py-1.5 text-xs" title="Next day">▶</button>
-        <button id="today-btn" class="btn-secondary !px-2.5 !py-1.5 text-xs hidden sm:inline-block">Today</button>
+        <button id="prev-day-btn" class="btn-soft !px-2.5 !py-1.5 text-xs" title="Previous day">‹</button>
+        <input id="date-picker" type="date" class="input-clean !py-1 !px-2.5 text-xs font-medium !bg-white" />
+        <button id="next-day-btn" class="btn-soft !px-2.5 !py-1.5 text-xs" title="Next day">›</button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-4xl mx-auto px-4 pt-4 space-y-5">
+  <main class="max-w-2xl mx-auto px-4 pt-5 space-y-5">
 
     <!-- ==================== TAB 1: TODAY ==================== -->
     <section id="tab-today" class="space-y-5">
 
-      <!-- AI Voice / Chat Food Logger -->
-      <div class="card p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm font-semibold text-white flex items-center gap-1.5">
-              <span>✨ AI Food Logger</span>
-            </h2>
-            <p class="text-xs text-slate-400">Dictate with your keyboard or mic (EN / DE) — matches your library first</p>
+      <!-- Daily Progress Rings: Calories, Protein, Water -->
+      <div class="card p-5 sm:p-6 space-y-4">
+        <div class="grid grid-cols-3 gap-2 sm:gap-4 items-start text-center">
+
+          <!-- Calories Ring -->
+          <div class="flex flex-col items-center">
+            <div class="relative w-24 h-24 sm:w-28 sm:h-28">
+              <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
+                <circle class="ring-track" cx="60" cy="60" r="50" stroke-width="9"></circle>
+                <circle id="ring-kcal" class="ring-progress" cx="60" cy="60" r="50" stroke="#10b981" stroke-width="9" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="sum-kcal" class="text-lg sm:text-xl font-bold text-slate-900 leading-none">0</span>
+                <span class="text-[11px] text-slate-400 mt-1">/ <span id="goal-kcal">2200</span></span>
+              </div>
+            </div>
+            <div class="mt-2 text-xs font-semibold text-slate-700">Calories</div>
+            <div id="remaining-kcal" class="text-[11px] text-emerald-600 mt-0.5">2200 left</div>
           </div>
-          <div class="flex items-center gap-1.5">
-            <select id="chat-meal-type" class="input-dark !py-1 !px-2 text-xs">
-              <option value="breakfast">Breakfast</option>
-              <option value="lunch">Lunch</option>
-              <option value="dinner">Dinner</option>
-              <option value="snack" selected>Snack</option>
-            </select>
-            <button id="mic-btn" type="button" class="btn-secondary !px-2.5 !py-1.5 text-xs hidden" title="Voice input">🎤</button>
+
+          <!-- Protein Ring -->
+          <div class="flex flex-col items-center">
+            <div class="relative w-24 h-24 sm:w-28 sm:h-28">
+              <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
+                <circle class="ring-track" cx="60" cy="60" r="50" stroke-width="9"></circle>
+                <circle id="ring-protein" class="ring-progress" cx="60" cy="60" r="50" stroke="#6366f1" stroke-width="9" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="sum-protein" class="text-lg sm:text-xl font-bold text-slate-900 leading-none">0</span>
+                <span class="text-[11px] text-slate-400 mt-1">/ <span id="goal-protein">160</span>g</span>
+              </div>
+            </div>
+            <div class="mt-2 text-xs font-semibold text-slate-700">Protein</div>
+            <div id="remaining-protein" class="text-[11px] text-indigo-500 mt-0.5">160 g left</div>
           </div>
+
+          <!-- Water Ring -->
+          <div class="flex flex-col items-center">
+            <div class="relative w-24 h-24 sm:w-28 sm:h-28">
+              <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
+                <circle class="ring-track" cx="60" cy="60" r="50" stroke-width="9"></circle>
+                <circle id="ring-water" class="ring-progress" cx="60" cy="60" r="50" stroke="#0ea5e9" stroke-width="9" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="sum-water-l" class="text-lg sm:text-xl font-bold text-slate-900 leading-none">0.0</span>
+                <span class="text-[11px] text-slate-400 mt-1">/ <span id="goal-water-l">2.5</span>L</span>
+              </div>
+            </div>
+            <div class="mt-2 text-xs font-semibold text-slate-700">Water</div>
+            <button onclick="addWater(250)" class="mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-sky-50 text-sky-600 hover:bg-sky-100 transition">+ 250 ml</button>
+          </div>
+
         </div>
 
-        <div class="flex flex-col sm:flex-row gap-2">
-          <textarea
-            id="chat-input"
-            rows="2"
-            class="input-dark w-full resize-none"
-            placeholder="e.g. 250g Skyr, 60g Haferflocken, 1 Banane und 500ml Wasser..."
-          ></textarea>
-          <button id="parse-btn" type="button" class="btn-primary sm:w-36 shrink-0 flex items-center justify-center gap-1.5">
-            <span id="parse-btn-text">Parse</span>
+        <!-- Expandable Secondary Nutrients -->
+        <div class="pt-1 text-center">
+          <button id="toggle-details-btn" type="button" class="text-xs text-slate-400 hover:text-slate-600 transition">
+            More details ▾
+          </button>
+          <div id="more-nutrients" class="hidden mt-3 pt-3 border-t border-slate-100 grid grid-cols-5 gap-2 text-center text-xs">
+            <div>
+              <div class="text-slate-400 text-[11px]">Carbs</div>
+              <div class="font-semibold text-slate-800 mt-0.5"><span id="sum-carbs">0</span>g</div>
+            </div>
+            <div>
+              <div class="text-slate-400 text-[11px]">Fat</div>
+              <div class="font-semibold text-slate-800 mt-0.5"><span id="sum-fat">0</span>g</div>
+            </div>
+            <div>
+              <div class="text-slate-400 text-[11px]">Fiber</div>
+              <div class="font-semibold text-slate-800 mt-0.5"><span id="sum-fiber">0</span>g</div>
+            </div>
+            <div>
+              <div class="text-slate-400 text-[11px]">Sugar</div>
+              <div class="font-semibold text-slate-800 mt-0.5"><span id="sum-sugar">0</span>g</div>
+            </div>
+            <div>
+              <div class="text-slate-400 text-[11px]">Sodium</div>
+              <div class="font-semibold text-slate-800 mt-0.5"><span id="sum-sodium">0</span>mg</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clean Centered Add Food Box -->
+      <div class="card p-4 sm:p-5 space-y-3">
+        <textarea
+          id="chat-input"
+          rows="2"
+          class="input-clean w-full resize-none text-center sm:text-left"
+          placeholder="What did you eat?"
+        ></textarea>
+
+        <div class="flex items-center justify-center gap-2.5">
+          <button id="parse-btn" type="button" class="btn-accent px-8 py-2.5 text-sm shadow-sm">
+            <span id="parse-btn-text">Add</span>
+          </button>
+          <button id="open-empty-entry-btn" type="button" class="btn-soft py-2.5 text-xs text-slate-600" title="Log calories & protein directly">
+            + Quick kcal
           </button>
         </div>
 
-        <!-- Parsed Preview / Confirmation Area -->
-        <div id="parsed-preview" class="hidden space-y-3 pt-2 border-t border-slate-800">
-          <div class="flex items-center justify-between">
-            <p id="parsed-reply" class="text-xs text-emerald-300"></p>
-            <span id="parsed-model" class="text-[11px] text-slate-500"></span>
-          </div>
+        <!-- Confirmation Preview (only appears after clicking Add) -->
+        <div id="parsed-preview" class="hidden space-y-3 pt-3 border-t border-slate-100">
           <div id="parsed-items-list" class="space-y-2"></div>
-          <div id="parsed-water-row" class="hidden flex items-center justify-between bg-sky-500/10 border border-sky-500/30 rounded-lg px-3 py-2 text-xs">
-            <span class="text-sky-300">💧 Detected Water: <strong id="parsed-water-val">0</strong> ml</span>
-            <label class="flex items-center gap-1.5 text-slate-300">
-              <input id="parsed-water-check" type="checkbox" checked class="accent-sky-400" /> Include
+          <div id="parsed-water-row" class="hidden flex items-center justify-between bg-sky-50 border border-sky-100 rounded-xl px-3 py-2 text-xs">
+            <span class="text-sky-700 font-medium">Water: <strong id="parsed-water-val">0</strong> ml</span>
+            <label class="flex items-center gap-1.5 text-slate-600">
+              <input id="parsed-water-check" type="checkbox" checked class="accent-sky-500" /> Include
             </label>
           </div>
           <div class="flex items-center justify-end gap-2">
-            <button id="cancel-parsed-btn" type="button" class="btn-secondary text-xs">Cancel</button>
-            <button id="confirm-parsed-btn" type="button" class="btn-primary text-xs">✓ Add to Day</button>
+            <button id="cancel-parsed-btn" type="button" class="btn-soft text-xs">Cancel</button>
+            <button id="confirm-parsed-btn" type="button" class="btn-primary text-xs">Confirm</button>
           </div>
         </div>
       </div>
 
-      <!-- Daily Macros & Goals Summary -->
-      <div class="card p-4 space-y-4">
-        <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <span class="text-xs uppercase tracking-wider text-slate-400">Calories</span>
-            <div class="flex items-baseline gap-2">
-              <span id="sum-kcal" class="text-3xl font-bold text-white">0</span>
-              <span class="text-sm text-slate-400">/ <span id="goal-kcal">2200</span> kcal</span>
-            </div>
-          </div>
-          <div class="text-right">
-            <span id="remaining-kcal" class="text-sm font-semibold text-emerald-400">2200 kcal left</span>
-            <div class="text-xs text-slate-400" id="day-weight-pill">Weight: — kg</div>
-          </div>
-        </div>
-        <div class="progress-track !h-2.5">
-          <div id="bar-kcal" class="progress-fill bg-emerald-500" style="width: 0%"></div>
-        </div>
-
-        <!-- Protein / Carbs / Fat -->
-        <div class="grid grid-cols-3 gap-3">
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <span class="text-slate-300 font-medium">Protein</span>
-              <span class="text-slate-400"><strong id="sum-protein" class="text-white">0</strong> / <span id="goal-protein">160</span>g</span>
-            </div>
-            <div class="progress-track"><div id="bar-protein" class="progress-fill bg-sky-400" style="width: 0%"></div></div>
-          </div>
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <span class="text-slate-300 font-medium">Carbs</span>
-              <span class="text-slate-400"><strong id="sum-carbs" class="text-white">0</strong> / <span id="goal-carbs">220</span>g</span>
-            </div>
-            <div class="progress-track"><div id="bar-carbs" class="progress-fill bg-amber-400" style="width: 0%"></div></div>
-          </div>
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <span class="text-slate-300 font-medium">Fat</span>
-              <span class="text-slate-400"><strong id="sum-fat" class="text-white">0</strong> / <span id="goal-fat">70</span>g</span>
-            </div>
-            <div class="progress-track"><div id="bar-fat" class="progress-fill bg-rose-400" style="width: 0%"></div></div>
-          </div>
-        </div>
-
-        <!-- Extras: Fiber, Sugar, Sodium, Water -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-800/80 text-xs">
-          <div class="bg-slate-900/70 rounded-lg px-3 py-2">
-            <div class="text-slate-400">Fiber</div>
-            <div class="font-semibold text-white mt-0.5"><span id="sum-fiber">0</span> / <span id="goal-fiber">30</span> g</div>
-          </div>
-          <div class="bg-slate-900/70 rounded-lg px-3 py-2">
-            <div class="text-slate-400">Sugar</div>
-            <div class="font-semibold text-white mt-0.5"><span id="sum-sugar">0</span> / <span id="goal-sugar">50</span> g</div>
-          </div>
-          <div class="bg-slate-900/70 rounded-lg px-3 py-2">
-            <div class="text-slate-400">Sodium</div>
-            <div class="font-semibold text-white mt-0.5"><span id="sum-sodium">0</span> / <span id="goal-sodium">2300</span> mg</div>
-          </div>
-          <div class="bg-slate-900/70 rounded-lg px-3 py-2 flex items-center justify-between gap-1">
-            <div>
-              <div class="text-sky-300">💧 Water</div>
-              <div class="font-semibold text-white mt-0.5"><span id="sum-water">0</span> / <span id="goal-water">2500</span> ml</div>
-            </div>
-            <div class="flex flex-col gap-1">
-              <button onclick="addWater(250)" class="px-1.5 py-0.5 text-[10px] rounded bg-sky-500/20 text-sky-300 hover:bg-sky-500/30">+250</button>
-              <button onclick="addWater(500)" class="px-1.5 py-0.5 text-[10px] rounded bg-sky-500/20 text-sky-300 hover:bg-sky-500/30">+500</button>
-            </div>
-          </div>
-        </div>
+      <!-- Auto-updating Frequent Quick Add -->
+      <div id="quick-add-wrap" class="space-y-2">
+        <div id="quick-foods-strip" class="flex flex-wrap items-center justify-center gap-1.5"></div>
       </div>
 
-      <!-- Quick Add Favorites -->
+      <!-- Today's Flat Chronological Log -->
       <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Quick Add Staples</h3>
-          <button id="open-manual-log-btn" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium">+ Manual Entry</button>
+        <div class="flex items-center justify-between px-1">
+          <h3 class="text-xs font-medium text-slate-400">Logged</h3>
+          <button id="open-manual-log-btn" class="text-xs text-slate-500 hover:text-slate-900 font-medium">From library</button>
         </div>
-        <div id="quick-foods-strip" class="flex flex-wrap gap-1.5"></div>
+        <div id="day-logs-container" class="card divide-y divide-slate-100 overflow-hidden"></div>
       </div>
-
-      <!-- Daily Meal Log -->
-      <div id="day-logs-container" class="space-y-3"></div>
     </section>
 
-    <!-- ==================== TAB 2: MY FOODS & MEALS ==================== -->
-    <section id="tab-foods" class="hidden space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <input id="food-search" type="search" class="input-dark flex-1 min-w-[200px]" placeholder="Search your foods..." />
-        <div class="flex gap-2">
-          <button id="new-meal-btn" class="btn-secondary text-xs">+ Saved Meal</button>
-          <button id="new-food-btn" class="btn-primary text-xs">+ Add Food</button>
-        </div>
+    <!-- ==================== TAB 2: MY FOODS ==================== -->
+    <section id="tab-foods" class="hidden space-y-4">
+      <div class="flex items-center gap-2">
+        <input id="food-search" type="search" class="input-clean flex-1 !bg-white" placeholder="Search foods..." />
+        <button id="new-meal-btn" class="btn-soft text-xs whitespace-nowrap">+ Meal</button>
+        <button id="new-food-btn" class="btn-primary text-xs whitespace-nowrap">+ Food</button>
       </div>
 
-      <!-- Saved Meal Templates -->
-      <div id="meals-section" class="space-y-2">
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Saved Meal Templates</h3>
+      <div id="meals-section" class="space-y-2 hidden">
+        <h3 class="text-xs font-medium text-slate-400 px-1">Saved Meals</h3>
         <div id="meals-list" class="grid sm:grid-cols-2 gap-2.5"></div>
       </div>
 
-      <!-- Personal Food Library -->
       <div class="space-y-2">
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Personal Food Library (per 100 g)</h3>
-        <div id="foods-list" class="space-y-2"></div>
+        <h3 class="text-xs font-medium text-slate-400 px-1">Food Library (per 100 g)</h3>
+        <div id="foods-list" class="card divide-y divide-slate-100 overflow-hidden"></div>
       </div>
     </section>
 
-    <!-- ==================== TAB 3: WEIGHT & TRENDS ==================== -->
-    <section id="tab-trends" class="hidden space-y-5">
-      <!-- Weigh-in Card -->
-      <div class="card p-4 flex flex-wrap items-end justify-between gap-3">
+    <!-- ==================== TAB 3: TRENDS ==================== -->
+    <section id="tab-trends" class="hidden space-y-4">
+      <!-- Weigh-in -->
+      <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-sm font-semibold text-white">Daily Weigh-In</h2>
-          <p class="text-xs text-slate-400">Log your weight for <span id="weigh-in-date-label"></span></p>
+          <h2 class="text-sm font-semibold text-slate-900">Weight</h2>
+          <p class="text-xs text-slate-400" id="weigh-in-date-label"></p>
         </div>
         <form id="weight-form" class="flex items-center gap-2">
-          <input id="weight-input" type="number" step="0.1" min="25" max="300" placeholder="e.g. 78.4" class="input-dark w-28" required />
-          <span class="text-sm text-slate-400">kg</span>
+          <input id="weight-input" type="number" step="0.1" min="25" max="300" placeholder="kg" class="input-clean w-24 text-center" required />
           <button type="submit" class="btn-primary text-xs">Save</button>
         </form>
       </div>
 
-      <!-- Range & KPIs -->
-      <div class="flex items-center justify-between">
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">7-Day Rolling Summary</h3>
+      <!-- Range + KPIs -->
+      <div class="flex items-center justify-between px-1">
+        <span class="text-xs font-medium text-slate-400">7-day averages</span>
         <div class="flex gap-1">
-          <button data-range="14" class="range-btn btn-secondary !py-1 !px-2.5 text-xs">14d</button>
+          <button data-range="14" class="range-btn btn-soft !py-1 !px-2.5 text-xs">14d</button>
           <button data-range="30" class="range-btn btn-primary !py-1 !px-2.5 text-xs">30d</button>
-          <button data-range="90" class="range-btn btn-secondary !py-1 !px-2.5 text-xs">90d</button>
+          <button data-range="90" class="range-btn btn-soft !py-1 !px-2.5 text-xs">90d</button>
         </div>
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div class="card p-3">
-          <div class="text-xs text-slate-400">7d Avg Calories</div>
-          <div id="kpi-kcal" class="text-xl font-bold text-white mt-1">—</div>
+        <div class="card p-3.5">
+          <div class="text-[11px] text-slate-400">Calories</div>
+          <div id="kpi-kcal" class="text-lg font-bold text-slate-900 mt-0.5">—</div>
         </div>
-        <div class="card p-3">
-          <div class="text-xs text-slate-400">7d Avg Protein</div>
-          <div id="kpi-protein" class="text-xl font-bold text-sky-400 mt-1">—</div>
+        <div class="card p-3.5">
+          <div class="text-[11px] text-slate-400">Protein</div>
+          <div id="kpi-protein" class="text-lg font-bold text-indigo-600 mt-0.5">—</div>
         </div>
-        <div class="card p-3">
-          <div class="text-xs text-slate-400">7d Avg Weight</div>
-          <div id="kpi-weight" class="text-xl font-bold text-emerald-400 mt-1">—</div>
+        <div class="card p-3.5">
+          <div class="text-[11px] text-slate-400">Weight</div>
+          <div id="kpi-weight" class="text-lg font-bold text-emerald-600 mt-0.5">—</div>
         </div>
-        <div class="card p-3">
-          <div class="text-xs text-slate-400">Weekly Trend</div>
-          <div id="kpi-delta" class="text-xl font-bold text-white mt-1">—</div>
+        <div class="card p-3.5">
+          <div class="text-[11px] text-slate-400">7d Change</div>
+          <div id="kpi-delta" class="text-lg font-bold text-slate-900 mt-0.5">—</div>
         </div>
       </div>
 
       <!-- Charts -->
       <div class="card p-4 space-y-2">
-        <h3 class="text-sm font-semibold text-white">Weight & 7-Day Rolling Average (kg)</h3>
-        <div class="h-56"><canvas id="weight-chart"></canvas></div>
+        <h3 class="text-xs font-semibold text-slate-600">Weight & 7-Day Average (kg)</h3>
+        <div class="h-52"><canvas id="weight-chart"></canvas></div>
       </div>
 
       <div class="card p-4 space-y-2">
-        <h3 class="text-sm font-semibold text-white">Calories & 7-Day Average (kcal)</h3>
-        <div class="h-56"><canvas id="kcal-chart"></canvas></div>
+        <h3 class="text-xs font-semibold text-slate-600">Calories & 7-Day Average (kcal)</h3>
+        <div class="h-52"><canvas id="kcal-chart"></canvas></div>
       </div>
 
       <div class="card p-4 space-y-2">
-        <h3 class="text-sm font-semibold text-white">Protein & 7-Day Average (g)</h3>
-        <div class="h-52"><canvas id="protein-chart"></canvas></div>
+        <h3 class="text-xs font-semibold text-slate-600">Protein & 7-Day Average (g)</h3>
+        <div class="h-48"><canvas id="protein-chart"></canvas></div>
       </div>
 
-      <!-- Weekly Averages Table -->
+      <!-- Weekly Table -->
       <div class="card p-4 space-y-2 overflow-x-auto">
-        <h3 class="text-sm font-semibold text-white">Weekly Averages (ISO Week)</h3>
+        <h3 class="text-xs font-semibold text-slate-600">Weekly Averages</h3>
         <table class="w-full text-xs text-left">
-          <thead class="text-slate-400 border-b border-slate-800">
+          <thead class="text-slate-400 border-b border-slate-100">
             <tr>
-              <th class="py-2 pr-3">Week</th>
-              <th class="py-2 pr-3">Days</th>
-              <th class="py-2 pr-3">Avg kcal</th>
-              <th class="py-2 pr-3">Protein</th>
-              <th class="py-2 pr-3">Carbs</th>
-              <th class="py-2 pr-3">Fat</th>
-              <th class="py-2">Avg Weight</th>
+              <th class="py-2 pr-3 font-medium">Week</th>
+              <th class="py-2 pr-3 font-medium">Days</th>
+              <th class="py-2 pr-3 font-medium">kcal</th>
+              <th class="py-2 pr-3 font-medium">Protein</th>
+              <th class="py-2 font-medium">Weight</th>
             </tr>
           </thead>
-          <tbody id="weekly-table-body" class="divide-y divide-slate-800/60"></tbody>
+          <tbody id="weekly-table-body" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
     </section>
 
     <!-- ==================== TAB 4: GOALS ==================== -->
-    <section id="tab-goals" class="hidden space-y-5">
+    <section id="tab-goals" class="hidden space-y-4">
       <div class="card p-5 space-y-4">
-        <div>
-          <h2 class="text-base font-semibold text-white">Daily Nutrition & Weight Goals</h2>
-          <p class="text-xs text-slate-400">European metric units (kcal, g, mg, ml, kg)</p>
-        </div>
-        <form id="goals-form" class="grid sm:grid-cols-2 gap-3.5">
-          <label class="space-y-1 text-xs">
-            <span class="text-slate-300">Calories (kcal)</span>
-            <input name="kcal_target" type="number" step="10" class="input-dark w-full" required />
-          </label>
-          <label class="space-y-1 text-xs">
-            <span class="text-slate-300">Protein (g)</span>
-            <input name="protein_g_target" type="number" step="1" class="input-dark w-full" required />
-          </label>
-          <label class="space-y-1 text-xs">
-            <span class="text-slate-300">Carbs (g)</span>
-            <input name="carbs_g_target" type="number" step="1" class="input-dark w-full" required />
-          </label>
-          <label class="space-y-1 text-xs">
-            <span class="text-slate-300">Fat (g)</span>
-            <input name="fat_g_target" type="number" step="1" class="input-dark w-full" required />
-          </label>
-          <label class="space-y-1 text-xs">
-            <span class="text-slate-300">Fiber (g)</span>
-            <input name="fiber_g_target" type="number" step="1" class="input-dark w-full" required />
-          </label>
-          <label class="space-y-1 text-xs">
-            <span class="text-slate-300">Sugar limit (g)</span>
-            <input name="sugar_g_target" type="number" step="1" class="input-dark w-full" required />
-          </label>
-          <label class="space-y-1 text-xs">
-            <span class="text-slate-300">Sodium limit (mg)</span>
-            <input name="sodium_mg_target" type="number" step="50" class="input-dark w-full" required />
-          </label>
-          <label class="space-y-1 text-xs">
-            <span class="text-slate-300">Water (ml)</span>
-            <input name="water_ml_target" type="number" step="100" class="input-dark w-full" required />
-          </label>
-          <label class="space-y-1 text-xs sm:col-span-2">
-            <span class="text-slate-300">Goal Weight (kg, optional)</span>
-            <input name="goal_weight_kg" type="number" step="0.1" placeholder="e.g. 75.0" class="input-dark w-full" />
-          </label>
-          <div class="sm:col-span-2 flex justify-end pt-2">
-            <button type="submit" class="btn-primary">Save Goals</button>
+        <h2 class="text-sm font-semibold text-slate-900">Daily Goals</h2>
+        <form id="goals-form" class="space-y-4 text-xs">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <label class="space-y-1">
+              <span class="text-slate-600 font-medium">Calories (kcal)</span>
+              <input name="kcal_target" type="number" step="10" class="input-clean w-full" required />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-600 font-medium">Protein (g)</span>
+              <input name="protein_g_target" type="number" step="1" class="input-clean w-full" required />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-600 font-medium">Water (ml)</span>
+              <input name="water_ml_target" type="number" step="100" class="input-clean w-full" required />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-600 font-medium">Goal Weight (kg)</span>
+              <input name="goal_weight_kg" type="number" step="0.1" placeholder="Optional" class="input-clean w-full" />
+            </label>
+          </div>
+
+          <details class="pt-2 border-t border-slate-100">
+            <summary class="cursor-pointer text-slate-400 hover:text-slate-600 font-medium">Secondary nutrient targets</summary>
+            <div class="grid sm:grid-cols-2 gap-3 mt-3">
+              <label class="space-y-1">
+                <span class="text-slate-500">Carbs (g)</span>
+                <input name="carbs_g_target" type="number" step="1" class="input-clean w-full" required />
+              </label>
+              <label class="space-y-1">
+                <span class="text-slate-500">Fat (g)</span>
+                <input name="fat_g_target" type="number" step="1" class="input-clean w-full" required />
+              </label>
+              <label class="space-y-1">
+                <span class="text-slate-500">Fiber (g)</span>
+                <input name="fiber_g_target" type="number" step="1" class="input-clean w-full" required />
+              </label>
+              <label class="space-y-1">
+                <span class="text-slate-500">Sugar limit (g)</span>
+                <input name="sugar_g_target" type="number" step="1" class="input-clean w-full" required />
+              </label>
+              <label class="space-y-1">
+                <span class="text-slate-500">Sodium limit (mg)</span>
+                <input name="sodium_mg_target" type="number" step="50" class="input-clean w-full" required />
+              </label>
+            </div>
+          </details>
+
+          <div class="flex justify-end pt-1">
+            <button type="submit" class="btn-primary">Save</button>
           </div>
         </form>
       </div>
@@ -349,168 +338,184 @@
 
   <!-- ==================== MODALS ==================== -->
 
-  <!-- Add / Edit Food Modal -->
-  <div id="food-modal" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="card w-full max-w-lg p-5 space-y-4 my-auto">
+  <!-- Quick Empty Entry (Calories & Protein only) -->
+  <div id="empty-entry-modal" class="hidden fixed inset-0 z-40 bg-slate-900/25 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="card w-full max-w-sm p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 id="food-modal-title" class="text-base font-semibold text-white">Add Food</h3>
-        <button onclick="closeFoodModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+        <h3 class="text-sm font-semibold text-slate-900">Quick Entry</h3>
+        <button onclick="closeEmptyEntryModal()" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <form id="empty-entry-form" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <label class="space-y-1">
+            <span class="text-slate-600 font-medium">Calories (kcal) *</span>
+            <input id="empty-kcal" type="number" step="1" min="0" class="input-clean w-full" required />
+          </label>
+          <label class="space-y-1">
+            <span class="text-slate-600 font-medium">Protein (g)</span>
+            <input id="empty-protein" type="number" step="0.5" min="0" value="0" class="input-clean w-full" />
+          </label>
+        </div>
+        <label class="block space-y-1">
+          <span class="text-slate-500">Label (optional)</span>
+          <input id="empty-label" type="text" class="input-clean w-full" placeholder="Quick entry" />
+        </label>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeEmptyEntryModal()" class="btn-soft">Cancel</button>
+          <button type="submit" class="btn-accent">Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Food Modal -->
+  <div id="food-modal" class="hidden fixed inset-0 z-40 bg-slate-900/25 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="card w-full max-w-md p-5 space-y-4 my-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="food-modal-title" class="text-sm font-semibold text-slate-900">Add Food</h3>
+        <button onclick="closeFoodModal()" class="text-slate-400 hover:text-slate-700">✕</button>
       </div>
 
-      <!-- Gemini Autofill helper -->
       <div class="flex gap-2">
-        <input id="autofill-query" type="text" class="input-dark flex-1 text-xs" placeholder="Ask Gemini to autofill per 100g (e.g. 'Aldi Skyr Natur')" />
-        <button id="autofill-btn" type="button" class="btn-secondary text-xs whitespace-nowrap">✨ Autofill</button>
+        <input id="autofill-query" type="text" class="input-clean flex-1 text-xs" placeholder="Autofill with Gemini..." />
+        <button id="autofill-btn" type="button" class="btn-soft text-xs whitespace-nowrap">Autofill</button>
       </div>
 
       <form id="food-form" class="grid grid-cols-2 gap-3 text-xs">
         <input type="hidden" name="id" />
         <label class="col-span-2 space-y-1">
-          <span class="text-slate-300">Name *</span>
-          <input name="name" class="input-dark w-full" required />
+          <span class="text-slate-600 font-medium">Name *</span>
+          <input name="name" class="input-clean w-full" required />
         </label>
         <label class="space-y-1">
-          <span class="text-slate-300">Brand</span>
-          <input name="brand" class="input-dark w-full" placeholder="e.g. Milbona, Kölln" />
+          <span class="text-slate-500">Default serving (g)</span>
+          <input name="default_serving_g" type="number" step="1" value="100" class="input-clean w-full" required />
         </label>
         <label class="space-y-1">
-          <span class="text-slate-300">Aliases (for voice matching)</span>
-          <input name="aliases" class="input-dark w-full" placeholder="e.g. my skyr, quark" />
-        </label>
-        <label class="space-y-1">
-          <span class="text-slate-300">Default Serving (g)</span>
-          <input name="default_serving_g" type="number" step="1" value="100" class="input-dark w-full" required />
-        </label>
-        <label class="space-y-1">
-          <span class="text-slate-300">Serving Label</span>
-          <input name="default_serving_label" value="100 g" class="input-dark w-full" placeholder="e.g. 1 Becher (250 g)" />
+          <span class="text-slate-500">Aliases</span>
+          <input name="aliases" class="input-clean w-full" placeholder="Optional" />
         </label>
 
-        <div class="col-span-2 pt-1 border-t border-slate-800 text-slate-400 font-medium">Nutrition per 100 g (EU Label)</div>
+        <div class="col-span-2 pt-1 text-[11px] text-slate-400 font-medium">Per 100 g</div>
         <label class="space-y-1">
-          <span class="text-slate-300">Calories (kcal) *</span>
-          <input name="kcal_per_100g" type="number" step="0.1" class="input-dark w-full" required />
+          <span class="text-slate-600 font-medium">Calories (kcal) *</span>
+          <input name="kcal_per_100g" type="number" step="0.1" class="input-clean w-full" required />
         </label>
         <label class="space-y-1">
-          <span class="text-slate-300">Protein (g) *</span>
-          <input name="protein_per_100g" type="number" step="0.1" class="input-dark w-full" required />
+          <span class="text-slate-600 font-medium">Protein (g) *</span>
+          <input name="protein_per_100g" type="number" step="0.1" class="input-clean w-full" required />
         </label>
         <label class="space-y-1">
-          <span class="text-slate-300">Carbs (g) *</span>
-          <input name="carbs_per_100g" type="number" step="0.1" class="input-dark w-full" required />
+          <span class="text-slate-500">Carbs (g)</span>
+          <input name="carbs_per_100g" type="number" step="0.1" value="0" class="input-clean w-full" />
         </label>
         <label class="space-y-1">
-          <span class="text-slate-300">Fat (g) *</span>
-          <input name="fat_per_100g" type="number" step="0.1" class="input-dark w-full" required />
+          <span class="text-slate-500">Fat (g)</span>
+          <input name="fat_per_100g" type="number" step="0.1" value="0" class="input-clean w-full" />
         </label>
-        <label class="space-y-1">
-          <span class="text-slate-300">Fiber (g)</span>
-          <input name="fiber_per_100g" type="number" step="0.1" value="0" class="input-dark w-full" />
-        </label>
-        <label class="space-y-1">
-          <span class="text-slate-300">Sugar (g)</span>
-          <input name="sugar_per_100g" type="number" step="0.1" value="0" class="input-dark w-full" />
-        </label>
-        <label class="space-y-1">
-          <span class="text-slate-300">Sodium (mg)</span>
-          <input id="food-sodium-input" name="sodium_mg_per_100g" type="number" step="1" value="0" class="input-dark w-full" />
-        </label>
-        <label class="space-y-1">
-          <span class="text-slate-400">Or Salz (g) → auto mg</span>
-          <input id="salt-converter" type="number" step="0.01" placeholder="e.g. 1.2 g Salz" class="input-dark w-full" />
-        </label>
+
+        <details class="col-span-2">
+          <summary class="cursor-pointer text-slate-400 hover:text-slate-600">More fields (brand, fiber, sugar, sodium)</summary>
+          <div class="grid grid-cols-2 gap-3 mt-2.5">
+            <label class="space-y-1">
+              <span class="text-slate-500">Brand</span>
+              <input name="brand" class="input-clean w-full" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-500">Serving label</span>
+              <input name="default_serving_label" value="100 g" class="input-clean w-full" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-500">Fiber (g)</span>
+              <input name="fiber_per_100g" type="number" step="0.1" value="0" class="input-clean w-full" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-500">Sugar (g)</span>
+              <input name="sugar_per_100g" type="number" step="0.1" value="0" class="input-clean w-full" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-500">Sodium (mg)</span>
+              <input id="food-sodium-input" name="sodium_mg_per_100g" type="number" step="1" value="0" class="input-clean w-full" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400">Salz (g) → mg</span>
+              <input id="salt-converter" type="number" step="0.01" class="input-clean w-full" />
+            </label>
+          </div>
+        </details>
 
         <label class="col-span-2 flex items-center gap-2 pt-1">
           <input name="is_favorite" type="checkbox" class="accent-emerald-500" />
-          <span class="text-slate-300">Pin to Quick-Add Favorites</span>
+          <span class="text-slate-600">Pin to Quick Add</span>
         </label>
 
-        <div class="col-span-2 flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeFoodModal()" class="btn-secondary">Cancel</button>
-          <button type="submit" class="btn-primary">Save Food</button>
+        <div class="col-span-2 flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeFoodModal()" class="btn-soft">Cancel</button>
+          <button type="submit" class="btn-primary">Save</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Quick Log Food Modal -->
-  <div id="quick-log-modal" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="card w-full max-w-md p-5 space-y-4">
+  <!-- Log From Library Modal -->
+  <div id="quick-log-modal" class="hidden fixed inset-0 z-40 bg-slate-900/25 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="card w-full max-w-sm p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-white">Log Food</h3>
-        <button onclick="closeQuickLogModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+        <h3 class="text-sm font-semibold text-slate-900">Log Food</h3>
+        <button onclick="closeQuickLogModal()" class="text-slate-400 hover:text-slate-700">✕</button>
       </div>
       <form id="quick-log-form" class="space-y-3 text-xs">
         <label class="block space-y-1">
-          <span class="text-slate-300">Choose from Library</span>
-          <select id="quick-log-food-select" class="input-dark w-full"></select>
+          <span class="text-slate-600">Food</span>
+          <select id="quick-log-food-select" class="input-clean w-full"></select>
         </label>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="space-y-1">
-            <span class="text-slate-300">Amount (g)</span>
-            <input id="quick-log-grams" type="number" step="1" min="1" value="100" class="input-dark w-full" required />
-          </label>
-          <label class="space-y-1">
-            <span class="text-slate-300">Meal</span>
-            <select id="quick-log-meal" class="input-dark w-full">
-              <option value="breakfast">Breakfast</option>
-              <option value="lunch">Lunch</option>
-              <option value="dinner">Dinner</option>
-              <option value="snack">Snack</option>
-            </select>
-          </label>
-        </div>
-        <div id="quick-log-preview" class="bg-slate-900 rounded-lg p-3 text-slate-300"></div>
+        <label class="block space-y-1">
+          <span class="text-slate-600">Amount (g)</span>
+          <input id="quick-log-grams" type="number" step="1" min="1" value="100" class="input-clean w-full" required />
+        </label>
+        <div id="quick-log-preview" class="bg-slate-50 rounded-xl p-3 text-slate-600 text-center"></div>
         <div class="flex justify-end gap-2">
-          <button type="button" onclick="closeQuickLogModal()" class="btn-secondary">Cancel</button>
-          <button type="submit" class="btn-primary">Add to Day</button>
+          <button type="button" onclick="closeQuickLogModal()" class="btn-soft">Cancel</button>
+          <button type="submit" class="btn-accent">Add</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- New Meal Template Modal -->
-  <div id="meal-modal" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="card w-full max-w-lg p-5 space-y-4 my-auto">
+  <!-- New Saved Meal Modal -->
+  <div id="meal-modal" class="hidden fixed inset-0 z-40 bg-slate-900/25 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="card w-full max-w-md p-5 space-y-4 my-auto">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-white">New Saved Meal Template</h3>
-        <button onclick="closeMealModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+        <h3 class="text-sm font-semibold text-slate-900">New Saved Meal</h3>
+        <button onclick="closeMealModal()" class="text-slate-400 hover:text-slate-700">✕</button>
       </div>
       <form id="meal-form" class="space-y-3 text-xs">
         <label class="block space-y-1">
-          <span class="text-slate-300">Meal Name *</span>
-          <input id="meal-name" class="input-dark w-full" placeholder="e.g. Morning Oats" required />
+          <span class="text-slate-600 font-medium">Name *</span>
+          <input id="meal-name" class="input-clean w-full" required />
         </label>
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-slate-300 font-medium">Ingredients</span>
-            <button type="button" id="add-meal-row-btn" class="text-emerald-400 hover:text-emerald-300">+ Add Ingredient</button>
+            <span class="text-slate-600 font-medium">Ingredients</span>
+            <button type="button" id="add-meal-row-btn" class="text-emerald-600 hover:text-emerald-700 font-medium">+ Ingredient</button>
           </div>
           <div id="meal-rows" class="space-y-2"></div>
         </div>
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeMealModal()" class="btn-secondary">Cancel</button>
-          <button type="submit" class="btn-primary">Save Meal</button>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeMealModal()" class="btn-soft">Cancel</button>
+          <button type="submit" class="btn-primary">Save</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Bottom Navigation Bar (Mobile-First) -->
-  <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur border-t border-slate-800">
-    <div class="max-w-4xl mx-auto grid grid-cols-4 py-2 text-center text-xs">
-      <button data-tab="today" class="nav-btn active flex flex-col items-center gap-0.5 py-1">
-        <span class="text-base">🍽️</span><span>Today</span>
-      </button>
-      <button data-tab="foods" class="nav-btn flex flex-col items-center gap-0.5 py-1">
-        <span class="text-base">📚</span><span>My Foods</span>
-      </button>
-      <button data-tab="trends" class="nav-btn flex flex-col items-center gap-0.5 py-1">
-        <span class="text-base">📈</span><span>Trends</span>
-      </button>
-      <button data-tab="goals" class="nav-btn flex flex-col items-center gap-0.5 py-1">
-        <span class="text-base">🎯</span><span>Goals</span>
-      </button>
+  <!-- Clean Bottom Navigation -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200/80">
+    <div class="max-w-2xl mx-auto grid grid-cols-4 py-2.5 text-center text-xs">
+      <button data-tab="today" class="nav-btn active py-1">Today</button>
+      <button data-tab="foods" class="nav-btn py-1">My Foods</button>
+      <button data-tab="trends" class="nav-btn py-1">Trends</button>
+      <button data-tab="goals" class="nav-btn py-1">Goals</button>
     </div>
   </nav>
 

@@ -295,7 +295,11 @@ def _build_log_entry(payload: FoodLogCreate, db: Session) -> FoodLog:
     if payload.food_id and not food:
         raise HTTPException(status_code=404, detail=f"Food {payload.food_id} not found")
 
-    fac = payload.grams / 100.0
+    grams = payload.grams
+    if food is not None and grams <= 0:
+        grams = food.default_serving_g
+
+    fac = grams / 100.0
     if food is not None:
         food.use_count += 1
         food_name = payload.food_name or food.name
@@ -308,9 +312,7 @@ def _build_log_entry(payload: FoodLogCreate, db: Session) -> FoodLog:
         sodium = payload.sodium_mg if payload.sodium_mg is not None else round(food.sodium_mg_per_100g * fac, 1)
         source = payload.source if payload.source != "manual" else "library"
     else:
-        if not payload.food_name:
-            raise HTTPException(status_code=400, detail="food_name is required when food_id is omitted")
-        food_name = payload.food_name
+        food_name = (payload.food_name or "").strip() or "Quick entry"
         kcal = payload.kcal or 0.0
         protein = payload.protein_g or 0.0
         carbs = payload.carbs_g or 0.0
@@ -325,7 +327,7 @@ def _build_log_entry(payload: FoodLogCreate, db: Session) -> FoodLog:
         meal_type=payload.meal_type,
         food_id=food.id if food else None,
         food_name=food_name,
-        grams=round(payload.grams, 1),
+        grams=round(grams, 1),
         kcal=round(kcal, 1),
         protein_g=round(protein, 1),
         carbs_g=round(carbs, 1),
@@ -431,10 +433,27 @@ def get_day_summary(log_date: str, db: Session = Depends(get_db)):
 
     quick_foods = (
         db.query(Food)
-        .order_by(Food.is_favorite.desc(), Food.use_count.desc(), Food.name.asc())
-        .limit(8)
+        .order_by(Food.use_count.desc(), Food.is_favorite.desc(), Food.name.asc())
+        .limit(5)
         .all()
     )
+
+    # Also include most-used saved meal templates (counted from food_logs)
+    templates = db.query(MealTemplate).all()
+    tpl_counts: dict[str, int] = {}
+    if templates:
+        rows = (
+            db.query(FoodLog.notes, func.count(FoodLog.id))
+            .filter(FoodLog.source == "meal_template")
+            .group_by(FoodLog.notes)
+            .all()
+        )
+        tpl_counts = {note: cnt for note, cnt in rows}
+    quick_meals = sorted(
+        [_serialize_template(t).model_dump() | {"use_count": tpl_counts.get(f"Meal: {t.name}", 0)} for t in templates],
+        key=lambda m: (m["use_count"], m["name"]),
+        reverse=True,
+    )[:3]
 
     return {
         "log_date": log_date,
@@ -444,6 +463,7 @@ def get_day_summary(log_date: str, db: Session = Depends(get_db)):
         "weight_kg": weight_row.weight_kg if weight_row else None,
         "goals": GoalSettingsSchema.model_validate(goals).model_dump(),
         "quick_foods": [FoodOut.model_validate(f).model_dump() for f in quick_foods],
+        "quick_meals": quick_meals,
     }
 
 

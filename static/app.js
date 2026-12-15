@@ -964,6 +964,7 @@ async function toggleVoiceRecording() {
       label.classList.remove("hidden");
       label.textContent = "…";
       btn.disabled = true;
+      document.getElementById("composer-status-text").textContent = "Transcribing voice…";
       document.getElementById("transcribing-overlay").classList.remove("hidden");
       chatInput.classList.add("transcribing-shimmer");
 
@@ -1041,15 +1042,16 @@ async function handleParseFood() {
   const btn = document.getElementById("parse-btn");
   const btnText = document.getElementById("parse-btn-text");
   const spinner = document.getElementById("parse-spinner");
-  const progress = document.getElementById("composer-progress");
-  const skeleton = document.getElementById("parse-skeleton");
+  const overlay = document.getElementById("transcribing-overlay");
+  const statusTxt = document.getElementById("composer-status-text");
 
   btn.disabled = true;
-  btnText.textContent = "Analyzing…";
+  btnText.textContent = "Adding…";
   spinner.classList.remove("hidden");
-  progress.classList.remove("hidden");
+  statusTxt.textContent = "Analyzing…";
+  overlay.classList.remove("hidden");
+  input.classList.add("transcribing-shimmer");
   document.getElementById("parsed-preview").classList.add("hidden");
-  skeleton.classList.remove("hidden");
 
   try {
     const res = await api("/api/parse-food", {
@@ -1057,16 +1059,15 @@ async function handleParseFood() {
       body: JSON.stringify({ text, default_meal_type: "snack", log_date: state.date }),
     });
     state.parsedDraft = res;
-    skeleton.classList.add("hidden");
     renderParsedDraft();
   } catch (err) {
-    skeleton.classList.add("hidden");
     showToast(err.message, true);
   } finally {
     btn.disabled = false;
     btnText.textContent = "Add";
     spinner.classList.add("hidden");
-    progress.classList.add("hidden");
+    overlay.classList.add("hidden");
+    input.classList.remove("transcribing-shimmer");
   }
 }
 
@@ -1080,9 +1081,64 @@ function renderParsedDraft() {
   wrap.classList.remove("hidden");
 
   const list = document.getElementById("parsed-items-list");
-  list.innerHTML = draft.items
-    .map(
-      (item, idx) => `
+  // Group items belonging to the same "Meal: <Name>" into 1 clean collapsible preview card
+  const grouped = [];
+  draft.items.forEach((item, idx) => {
+    const isMeal = item.notes && item.notes.startsWith("Meal: ");
+    const mealName = isMeal ? item.notes.slice(6).trim() : null;
+    const prev = grouped[grouped.length - 1];
+    if (isMeal && prev && prev.type === "meal" && prev.mealName === mealName) {
+      prev.entries.push({ item, idx });
+    } else if (isMeal) {
+      grouped.push({ type: "meal", mealName, entries: [{ item, idx }] });
+    } else {
+      grouped.push({ type: "single", item, idx });
+    }
+  });
+
+  list.innerHTML = grouped
+    .map((g) => {
+      if (g.type === "meal") {
+        const totK = Math.round(g.entries.reduce((s, e) => s + e.item.kcal, 0));
+        const totP = Math.round(g.entries.reduce((s, e) => s + e.item.protein_g, 0));
+        const idxsJson = JSON.stringify(g.entries.map((e) => e.idx));
+        return `
+          <div class="bg-[#f5f5f7] rounded-2xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(g.mealName)}</span>
+                <span class="px-2 py-0.5 text-[10px] rounded-full font-bold bg-indigo-100 text-indigo-700">Meal · ${g.entries.length}</span>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span class="text-xs font-bold text-slate-800">${totK} kcal · <span class="text-indigo-600">${totP}g P</span></span>
+                <button onclick='removeDraftIndices(${idxsJson})' class="text-slate-400 hover:text-rose-500 text-xs font-bold">✕</button>
+              </div>
+            </div>
+            <details class="text-xs">
+              <summary class="cursor-pointer text-slate-500 hover:text-slate-800 font-medium">Ingredients</summary>
+              <div class="space-y-1.5 mt-2">
+                ${g.entries
+                  .map(
+                    ({ item, idx }) => `
+                  <div class="flex items-center justify-between gap-2 bg-white/80 rounded-xl px-2.5 py-1.5">
+                    <span class="font-medium text-slate-800 truncate">${escapeHtml(item.food_name)}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <input type="number" step="1" min="1" value="${item.grams}"
+                        oninput="updateDraftGrams(${idx}, this.value)"
+                        class="input-clean !py-0.5 !px-2 w-16 text-xs font-semibold !bg-white" />
+                      <span class="text-slate-400">g</span>
+                      <button onclick="removeDraftItem(${idx})" class="text-slate-400 hover:text-rose-500 font-bold ml-0.5">✕</button>
+                    </div>
+                  </div>`
+                  )
+                  .join("")}
+              </div>
+            </details>
+          </div>`;
+      }
+
+      const { item, idx } = g;
+      return `
       <div class="bg-[#f5f5f7] rounded-2xl p-3.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
@@ -1115,8 +1171,8 @@ function renderParsedDraft() {
               : ""
           }
         </div>
-      </div>`
-    )
+      </div>`;
+    })
     .join("");
 
   const waterRow = document.getElementById("parsed-water-row");
@@ -1162,6 +1218,13 @@ window.toggleSaveToLib = function (idx, checked) {
 window.removeDraftItem = function (idx) {
   if (!state.parsedDraft) return;
   state.parsedDraft.items.splice(idx, 1);
+  renderParsedDraft();
+};
+
+window.removeDraftIndices = function (indices) {
+  if (!state.parsedDraft) return;
+  const set = new Set(indices);
+  state.parsedDraft.items = state.parsedDraft.items.filter((_, i) => !set.has(i));
   renderParsedDraft();
 };
 

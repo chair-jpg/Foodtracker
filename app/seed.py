@@ -427,21 +427,6 @@ STARTER_FOODS = [
         "is_favorite": False,
     },
     {
-        "name": "Burrito V2",
-        "brand": "Meal Prep",
-        "aliases": "burrito, burritos, 18 burritos v2, my burrito",
-        "default_serving_g": 378.0,
-        "default_serving_label": "1 Burrito (378 g)",
-        "kcal_per_100g": 176.1,
-        "protein_per_100g": 14.0,
-        "carbs_per_100g": 14.0,
-        "fat_per_100g": 6.4,
-        "fiber_per_100g": 0.8,
-        "sugar_per_100g": 1.4,
-        "sodium_mg_per_100g": 0.0,
-        "is_favorite": True,
-    },
-    {
         "name": "S-Budget Vollmilch",
         "brand": "S-Budget / Spar",
         "aliases": "vollmilch, whole milk, s-budget milch",
@@ -516,6 +501,112 @@ STARTER_FOODS = [
         "sodium_mg_per_100g": 45.0,
         "is_favorite": False,
     },
+    # --- Burrito V2 Ingredients ---
+    {
+        "name": "Tortil Love Tortilla Soft",
+        "brand": "Tortil Love",
+        "aliases": "tortilla, wrap",
+        "default_serving_g": 60.0,
+        "default_serving_label": "1 Stück (60 g)",
+        "kcal_per_100g": 298.3,
+        "protein_per_100g": 8.0,
+        "carbs_per_100g": 49.0,
+        "fat_per_100g": 7.5,
+        "fiber_per_100g": 2.5,
+        "sugar_per_100g": 2.5,
+        "sodium_mg_per_100g": 550.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Milsani Cheddar gerieben",
+        "brand": "Milsani / Hofer",
+        "aliases": "cheddar, geriebener käse",
+        "default_serving_g": 30.0,
+        "default_serving_label": "30 g",
+        "kcal_per_100g": 388.8,
+        "protein_per_100g": 25.0,
+        "carbs_per_100g": 1.0,
+        "fat_per_100g": 32.0,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 0.5,
+        "sodium_mg_per_100g": 700.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Kings Crown Kidneybohnen",
+        "brand": "Kings Crown",
+        "aliases": "kidneybohnen, kidney beans",
+        "default_serving_g": 255.0,
+        "default_serving_label": "1 Dose (255 g)",
+        "kcal_per_100g": 108.0,
+        "protein_per_100g": 7.8,
+        "carbs_per_100g": 16.0,
+        "fat_per_100g": 0.6,
+        "fiber_per_100g": 6.5,
+        "sugar_per_100g": 1.5,
+        "sodium_mg_per_100g": 250.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Mais aus der Dose",
+        "brand": "Generic",
+        "aliases": "mais, corn, sweetcorn",
+        "default_serving_g": 140.0,
+        "default_serving_label": "140 g",
+        "kcal_per_100g": 72.2,
+        "protein_per_100g": 2.5,
+        "carbs_per_100g": 13.5,
+        "fat_per_100g": 1.0,
+        "fiber_per_100g": 2.0,
+        "sugar_per_100g": 5.0,
+        "sodium_mg_per_100g": 200.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Zwiebel (roh)",
+        "brand": "Fresh",
+        "aliases": "zwiebel, onion, onions",
+        "default_serving_g": 110.0,
+        "default_serving_label": "1 Stück (110 g)",
+        "kcal_per_100g": 40.0,
+        "protein_per_100g": 1.1,
+        "carbs_per_100g": 7.6,
+        "fat_per_100g": 0.1,
+        "fiber_per_100g": 1.7,
+        "sugar_per_100g": 4.2,
+        "sodium_mg_per_100g": 4.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Sonnenblumenöl",
+        "brand": "Generic",
+        "aliases": "sunflower oil, öl",
+        "default_serving_g": 10.0,
+        "default_serving_label": "1 EL (10 g)",
+        "kcal_per_100g": 884.0,
+        "protein_per_100g": 0.0,
+        "carbs_per_100g": 0.0,
+        "fat_per_100g": 100.0,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 0.0,
+        "sodium_mg_per_100g": 0.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Sojasauce",
+        "brand": "Generic",
+        "aliases": "soy sauce, soja-sauce",
+        "default_serving_g": 10.0,
+        "default_serving_label": "10 ml",
+        "kcal_per_100g": 55.0,
+        "protein_per_100g": 8.0,
+        "carbs_per_100g": 5.0,
+        "fat_per_100g": 0.0,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 1.0,
+        "sodium_mg_per_100g": 5500.0,
+        "is_favorite": False,
+    },
 ]
 
 STARTER_MEALS = [
@@ -536,6 +627,21 @@ STARTER_MEALS = [
         "items": [
             ("Mammut Formula 90 Protein Vanilla", 25.0),
             ("Milbona Frische Vollmilch 3,5%", 240.0),
+        ],
+    },
+    {
+        "name": "Burrito V2",
+        "notes": "1 batch-prepped burrito (1/18 batch)",
+        "items": [
+            ("Hähnchenbrustfilet (roh)", 111.1),
+            ("Tortil Love Tortilla Soft", 60.0),
+            ("Zwiebel (roh)", 55.0),
+            ("Kings Crown Kidneybohnen", 41.5),
+            ("Kings Crown Käferbohnen", 41.5),
+            ("Mais aus der Dose", 31.6),
+            ("Milsani Cheddar gerieben", 27.8),
+            ("Sonnenblumenöl", 6.1),
+            ("Sojasauce", 3.1),
         ],
     },
 ]
@@ -571,4 +677,20 @@ def ensure_defaults(db: Session) -> None:
             db.commit()
         seed_starter_meals(db)
         db.add(AppState(key="starter_seeded", value="1"))
+        db.add(AppState(key="burrito_v2_meal_v1", value="1"))
+        db.commit()
+        return
+
+    # One-time migration for existing DBs: upgrade Burrito V2 from single food to 9-ingredient Meal Template
+    if db.get(AppState, "burrito_v2_meal_v1") is None:
+        existing_foods = {f.name for f in db.query(Food).all()}
+        for item in STARTER_FOODS:
+            if item["name"] not in existing_foods and item["name"] != "Burrito V2":
+                db.add(Food(**item))
+        old_burrito = db.query(Food).filter(Food.name == "Burrito V2").first()
+        if old_burrito:
+            db.delete(old_burrito)
+        db.commit()
+        seed_starter_meals(db)
+        db.add(AppState(key="burrito_v2_meal_v1", value="1"))
         db.commit()

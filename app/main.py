@@ -63,28 +63,44 @@ def _is_authenticated(request: Request) -> bool:
     return hmac.compare_digest(token, _expected_token())
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
+_db_initialized = False
+
+
+def _ensure_db_ready() -> None:
+    global _db_initialized
+    if _db_initialized:
+        return
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         ensure_defaults(db)
     finally:
         db.close()
+    _db_initialized = True
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    _ensure_db_ready()
     yield
 
 
 app = FastAPI(title="FoodTracker", version="1.0.0", lifespan=lifespan)
 
+PUBLIC_API_PATHS = {
+    "/api/index.py",
+    "/api/health",
+    "/api/auth/status",
+    "/api/auth/login",
+    "/api/auth/logout",
+}
+
 
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
+    _ensure_db_ready()
     path = request.url.path
-    if (
-        settings.APP_PASSWORD
-        and path.startswith("/api/")
-        and path not in {"/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/logout"}
-    ):
+    if settings.APP_PASSWORD and path.startswith("/api/") and path not in PUBLIC_API_PATHS:
         if not _is_authenticated(request):
             return JSONResponse(status_code=401, content={"detail": "Authentication required"})
     return await call_next(request)
@@ -712,6 +728,7 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
 @app.get("/")
+@app.get("/api/index.py")
 def serve_index():
     return FileResponse(str(STATIC_DIR / "index.html"))
 

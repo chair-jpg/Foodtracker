@@ -16,7 +16,12 @@ from sqlalchemy.orm import Session
 
 from app.config import BASE_DIR, settings
 from app.database import Base, SessionLocal, engine, get_db
-from app.gemini_service import autofill_food_nutrition, parse_food_input, parse_library_input
+from app.gemini_service import (
+    autofill_food_nutrition,
+    parse_food_input,
+    parse_library_input,
+    transcribe_audio_input,
+)
 from app.models import Food, FoodLog, GoalSettings, MealTemplate, MealTemplateItem, WaterLog, WeightLog
 from app.schemas import (
     AutofillFoodRequest,
@@ -729,6 +734,24 @@ def api_parse_audio(payload: ParseAudioRequest, db: Session = Depends(get_db)):
         )
     except Exception as exc:
         LOG.exception("Gemini audio parse failed")
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.post("/api/transcribe-audio")
+def api_transcribe_audio(payload: ParseAudioRequest, db: Session = Depends(get_db)):
+    try:
+        raw_b64 = payload.audio_base64.split(",")[-1]
+        audio_bytes = base64.b64decode(raw_b64)
+        if len(audio_bytes) < 100:
+            raise ValueError("Recording was too short")
+        transcript, model_used = transcribe_audio_input(
+            db,
+            audio_bytes=audio_bytes,
+            audio_mime_type=payload.mime_type,
+        )
+        return {"text": transcript, "model_used": model_used}
+    except Exception as exc:
+        LOG.exception("Gemini audio transcribe failed")
         raise HTTPException(status_code=502, detail=str(exc))
 
 

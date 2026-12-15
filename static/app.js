@@ -190,10 +190,15 @@ function bindEvents() {
   });
   document.getElementById("confirm-parsed-btn").addEventListener("click", confirmParsedItems);
 
-  // Quick Empty Entry (kcal + protein)
-  document.getElementById("open-empty-entry-btn").addEventListener("click", openEmptyEntryModal);
+  // Quick Empty Entry (kcal + protein) — opened via Quick Nutrition pill
   document.getElementById("empty-entry-form").addEventListener("submit", submitEmptyEntry);
   document.getElementById("number-edit-form").addEventListener("submit", submitNumberEdit);
+  document.getElementById("chat-input").addEventListener("input", () => {
+    const inp = document.getElementById("chat-input");
+    if (inp.placeholder !== "What did you eat? (or log your weight)") {
+      inp.placeholder = "What did you eat? (or log your weight)";
+    }
+  });
 
   // Quick Weight prompt from Today header
   document.getElementById("quick-add-weight-btn").addEventListener("click", () => {
@@ -327,7 +332,7 @@ function renderDay(data) {
   document.getElementById("sum-sugar").textContent = t.sugar_g.toFixed(1);
   document.getElementById("sum-sodium").textContent = Math.round(t.sodium_mg);
 
-  // Auto-adapting Quick Add pills
+  // Auto-adapting Quick Add pills + Quick Nutrition pill
   const strip = document.getElementById("quick-foods-strip");
   const mealPills = (data.quick_meals || []).map(
     (m) => `<button onclick="logMealTemplate(${m.id})" class="pill-quick">+ ${escapeHtml(m.name)}</button>`
@@ -335,7 +340,8 @@ function renderDay(data) {
   const foodPills = (data.quick_foods || []).slice(0, 5).map(
     (f) => `<button onclick="openQuickLogModal(${f.id})" class="pill-quick">+ ${escapeHtml(f.name)}</button>`
   );
-  strip.innerHTML = [...mealPills, ...foodPills].join("");
+  const quickNutrPill = `<button onclick="openEmptyEntryModal()" class="pill-quick !border-sky-300/60 !text-sky-700">+ Quick Nutrition</button>`;
+  strip.innerHTML = [...mealPills, ...foodPills, quickNutrPill].join("");
 
   // Today's Flat Log + Separated Weight Row at Bottom
   const container = document.getElementById("day-logs-container");
@@ -694,7 +700,8 @@ async function toggleVoiceRecording() {
       clearInterval(_recTimer);
       stream.getTracks().forEach((t) => t.stop());
       btn.classList.remove("voice-recording");
-      label.textContent = "Listening…";
+      label.classList.remove("hidden");
+      label.textContent = "…";
       btn.disabled = true;
 
       try {
@@ -710,27 +717,33 @@ async function toggleVoiceRecording() {
           reader.onerror = reject;
           reader.readAsDataURL(blob);
         });
-        const res = await api("/api/parse-audio", {
+        const res = await api("/api/transcribe-audio", {
           method: "POST",
           body: JSON.stringify({
             audio_base64: b64,
             mime_type: finalMime,
-            default_meal_type: "snack",
-            log_date: state.date,
           }),
         });
-        state.parsedDraft = res;
-        renderParsedDraft();
+        const transcript = (res && res.text || "").trim();
+        if (transcript) {
+          const input = document.getElementById("chat-input");
+          input.value = input.value.trim() ? `${input.value.trim()}, ${transcript}` : transcript;
+          input.focus();
+        } else {
+          showToast("Didn't catch anything — try again", true);
+        }
       } catch (err) {
         showToast(err.message, true);
       } finally {
         btn.disabled = false;
-        label.textContent = "Speak";
+        label.textContent = "";
+        label.classList.add("hidden");
       }
     };
 
     _mediaRecorder.start();
     btn.classList.add("voice-recording");
+    label.classList.remove("hidden");
     label.textContent = "0:00";
     _recTimer = setInterval(() => {
       _recSeconds += 1;
@@ -750,7 +763,15 @@ async function toggleVoiceRecording() {
 async function handleParseFood() {
   const input = document.getElementById("chat-input");
   const text = input.value.trim();
-  if (!text) return;
+  if (!text) {
+    input.placeholder = "Type or tap the mic to tell me what you ate…";
+    input.classList.remove("input-shake");
+    void input.offsetWidth; // restart animation
+    input.classList.add("input-shake");
+    input.focus();
+    setTimeout(() => input.classList.remove("input-shake"), 450);
+    return;
+  }
 
   const btn = document.getElementById("parse-btn");
   const btnText = document.getElementById("parse-btn-text");
@@ -946,11 +967,11 @@ async function confirmParsedItems() {
 }
 
 // ---------- Quick Empty Entry (Calories & Protein) ----------
-function openEmptyEntryModal() {
+window.openEmptyEntryModal = function () {
   document.getElementById("empty-entry-form").reset();
   document.getElementById("empty-entry-modal").classList.remove("hidden");
   setTimeout(() => document.getElementById("empty-kcal").focus(), 40);
-}
+};
 
 window.closeEmptyEntryModal = function () {
   document.getElementById("empty-entry-modal").classList.add("hidden");

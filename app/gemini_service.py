@@ -246,6 +246,42 @@ Return ONLY valid JSON matching this exact structure:
     )
 
 
+def transcribe_audio_input(
+    db: Session,
+    audio_bytes: bytes,
+    audio_mime_type: str = "audio/webm",
+) -> tuple[str, str]:
+    """Transcribe a voice note using Gemini with the user's food/meal names as vocabulary hints."""
+    api_key = settings.GEMINI_API_KEY
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is not configured. Add it to your .env file.")
+
+    foods = db.query(Food.name).order_by(Food.use_count.desc(), Food.name.asc()).limit(120).all()
+    meals = db.query(MealTemplate.name).order_by(MealTemplate.name.asc()).limit(40).all()
+    vocab = ", ".join([f[0] for f in foods] + [m[0] for m in meals])
+
+    prompt = f"""Transcribe the attached voice recording accurately in the original language (German, Austrian German, English, or mixed).
+Use exact spelling for any of these known food/meal names if spoken: {vocab}.
+Use digits for quantities (e.g. "250g", "150ml", "64.45kg").
+Return ONLY valid JSON: {{"text": "exact clean transcript"}}"""
+
+    from google.genai import types
+    clean_mime = (audio_mime_type or "audio/webm").split(";")[0].strip()
+    contents = [prompt, types.Part.from_bytes(data=audio_bytes, mime_type=clean_mime)]
+
+    cached = _get_cached_model(db)
+    data, model_used = generate_json_with_fallback(
+        contents,
+        api_key=api_key,
+        preferred_cached=cached,
+        require_audio=True,
+    )
+    _set_cached_model(db, model_used)
+
+    transcript = str(data.get("text") if isinstance(data, dict) else "").strip()
+    return transcript, model_used
+
+
 def autofill_food_nutrition(db: Session, query: str) -> FoodCreate:
     api_key = settings.GEMINI_API_KEY
     if not api_key:

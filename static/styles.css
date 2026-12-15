@@ -248,6 +248,20 @@ button {
   border-radius: 0.85rem;
 }
 
+.input-shake {
+  animation: shake-x 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  border-color: rgba(14, 165, 233, 0.65) !important;
+  box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.14) !important;
+}
+
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
 .btn-primary:disabled,
 .btn-accent:disabled {
   opacity: 0.45;

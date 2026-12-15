@@ -13,6 +13,8 @@ const state = {
   expandedLogId: null, // number | "weight" | null
   expandedFoodId: null,
   expandedMealId: null,
+  recentAddedIds: new Set(),
+  lastTotals: { kcal: 0, protein: 0, water: 0 },
   analyticsDays: 7,
   charts: { weight: null, kcal: null, protein: null },
 };
@@ -273,7 +275,33 @@ function switchTab(tab) {
   }
 }
 
-// ---------- Rings & Day Dashboard ----------
+// ---------- Rings, Smooth Count-Up & Day Dashboard ----------
+function animateNumber(el, from, to, decimals = 0, duration = 420) {
+  if (!el) return;
+  if (Math.abs(to - from) < 0.01) {
+    el.textContent = decimals > 0 ? to.toFixed(decimals) : Math.round(to);
+    return;
+  }
+  const start = performance.now();
+  function frame(now) {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+    const val = from + (to - from) * eased;
+    el.textContent = decimals > 0 ? val.toFixed(decimals) : Math.round(val);
+    if (t < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+function popRing(ringCircleId) {
+  const circle = document.getElementById(ringCircleId);
+  const wrap = circle && circle.closest(".relative");
+  if (!wrap) return;
+  wrap.classList.remove("ring-pop");
+  void wrap.offsetWidth;
+  wrap.classList.add("ring-pop");
+}
+
 function setRing(id, current, target, strokeVal, overStroke = null) {
   const el = document.getElementById(id);
   const ratio = target > 0 ? Math.min(1, Math.max(0, current / target)) : 0;
@@ -299,8 +327,13 @@ function renderDay(data) {
   const t = data.totals;
   const g = data.goals;
 
-  // Calories Ring
-  document.getElementById("sum-kcal").textContent = Math.round(t.kcal);
+  // Calories Ring (smooth count-up + pop on increase)
+  const prevK = state.lastTotals.kcal;
+  const newK = Math.round(t.kcal);
+  animateNumber(document.getElementById("sum-kcal"), prevK, newK, 0);
+  if (newK > prevK) popRing("ring-kcal");
+  state.lastTotals.kcal = newK;
+
   document.getElementById("goal-kcal").textContent = Math.round(g.kcal_target);
   setRing("ring-kcal", t.kcal, g.kcal_target, "url(#grad-kcal)", "url(#grad-kcal-over)");
   const remKcal = Math.round(g.kcal_target - t.kcal);
@@ -314,14 +347,24 @@ function renderDay(data) {
   }
 
   // Protein Ring
-  document.getElementById("sum-protein").textContent = Math.round(t.protein_g);
+  const prevP = state.lastTotals.protein;
+  const newP = Math.round(t.protein_g);
+  animateNumber(document.getElementById("sum-protein"), prevP, newP, 0);
+  if (newP > prevP) popRing("ring-protein");
+  state.lastTotals.protein = newP;
+
   document.getElementById("goal-protein").textContent = Math.round(g.protein_g_target);
   setRing("ring-protein", t.protein_g, g.protein_g_target, "url(#grad-protein)");
   const remProt = Math.round(g.protein_g_target - t.protein_g);
-  document.getElementById("remaining-protein").textContent = remProt > 0 ? `${remProt} g left` : "Goal hit";
+  document.getElementById("remaining-protein").textContent = remProt > 0 ? `${remProt} g left` : "Goal hit ✓";
 
   // Water Ring
-  document.getElementById("sum-water-l").textContent = (data.water_ml / 1000).toFixed(1);
+  const prevW = state.lastTotals.water;
+  const newW = data.water_ml / 1000;
+  animateNumber(document.getElementById("sum-water-l"), prevW, newW, 1);
+  if (newW > prevW) popRing("ring-water");
+  state.lastTotals.water = newW;
+
   document.getElementById("goal-water-l").textContent = (g.water_ml_target / 1000).toFixed(1);
   setRing("ring-water", data.water_ml, g.water_ml_target, "url(#grad-water)");
 
@@ -375,8 +418,9 @@ function renderDay(data) {
         const totKcal = Math.round(entry.items.reduce((s, x) => s + x.kcal, 0));
         const totProt = Math.round(entry.items.reduce((s, x) => s + x.protein_g, 0));
         const idsJson = JSON.stringify(entry.items.map((x) => x.id));
+        const isFresh = entry.items.some((x) => state.recentAddedIds.has(x.id));
         return `
-          <div class="log-row px-4 py-3.5" onclick="toggleLogExpand('${entry.key}')">
+          <div class="log-row px-4 py-3.5 ${isFresh ? "row-enter" : ""}" onclick="toggleLogExpand('${entry.key}')">
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
@@ -422,8 +466,9 @@ function renderDay(data) {
       const item = entry.item;
       const expanded = state.expandedLogId === item.id;
       const gramsText = item.grams > 0 ? `${item.grams} g` : "";
+      const isFresh = state.recentAddedIds.has(item.id);
       return `
-        <div class="log-row px-4 py-3.5" onclick="toggleLogExpand(${item.id})">
+        <div class="log-row px-4 py-3.5 ${isFresh ? "row-enter" : ""}" onclick="toggleLogExpand(${item.id})">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(item.food_name)}</div>
@@ -477,6 +522,7 @@ function renderDay(data) {
   }
 
   container.innerHTML = foodRowsHtml + weightRowHtml;
+  state.recentAddedIds.clear();
 }
 
 window.toggleLogExpand = function (id) {
@@ -665,15 +711,62 @@ window.deleteLogGroup = async function (ids) {
   }
 };
 
-// ---------- Native Gemini Audio Voice Recording ----------
+// ---------- Native Gemini Audio Voice Recording (with Live Equalizer) ----------
 let _mediaRecorder = null;
 let _audioChunks = [];
 let _recTimer = null;
 let _recSeconds = 0;
+let _audioCtx = null;
+let _eqAnimId = null;
+
+function stopEqVisualizer() {
+  if (_eqAnimId) cancelAnimationFrame(_eqAnimId);
+  _eqAnimId = null;
+  if (_audioCtx) {
+    _audioCtx.close().catch(() => {});
+    _audioCtx = null;
+  }
+  const eq = document.getElementById("voice-eq");
+  if (eq) eq.classList.add("hidden");
+  const icon = document.getElementById("voice-rec-icon");
+  if (icon) icon.classList.remove("hidden");
+}
+
+function startEqVisualizer(stream) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    _audioCtx = new AudioCtx();
+    const src = _audioCtx.createMediaStreamSource(stream);
+    const analyser = _audioCtx.createAnalyser();
+    analyser.fftSize = 32;
+    src.connect(analyser);
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    const eq = document.getElementById("voice-eq");
+    const bars = eq ? [...eq.querySelectorAll("span")] : [];
+    const icon = document.getElementById("voice-rec-icon");
+    if (icon) icon.classList.add("hidden");
+    if (eq) eq.classList.remove("hidden");
+
+    const tick = () => {
+      analyser.getByteFrequencyData(data);
+      bars.forEach((bar, i) => {
+        const v = data[i + 1] || 0;
+        const h = Math.max(4, Math.min(16, 4 + (v / 255) * 14));
+        bar.style.height = `${h}px`;
+      });
+      _eqAnimId = requestAnimationFrame(tick);
+    };
+    tick();
+  } catch {
+    // fallback silently to mic icon + timer
+  }
+}
 
 async function toggleVoiceRecording() {
   const btn = document.getElementById("voice-rec-btn");
   const label = document.getElementById("voice-rec-label");
+  const chatInput = document.getElementById("chat-input");
 
   if (_mediaRecorder && _mediaRecorder.state === "recording") {
     _mediaRecorder.stop();
@@ -698,11 +791,15 @@ async function toggleVoiceRecording() {
 
     _mediaRecorder.onstop = async () => {
       clearInterval(_recTimer);
+      stopEqVisualizer();
       stream.getTracks().forEach((t) => t.stop());
       btn.classList.remove("voice-recording");
       label.classList.remove("hidden");
       label.textContent = "…";
       btn.disabled = true;
+      chatInput.classList.add("transcribing-shimmer");
+      const origPlaceholder = chatInput.placeholder;
+      if (!chatInput.value.trim()) chatInput.placeholder = "Transcribing…";
 
       try {
         const finalMime = _mediaRecorder.mimeType || mimeType || "audio/mp4";
@@ -724,11 +821,10 @@ async function toggleVoiceRecording() {
             mime_type: finalMime,
           }),
         });
-        const transcript = (res && res.text || "").trim();
+        const transcript = ((res && res.text) || "").trim();
         if (transcript) {
-          const input = document.getElementById("chat-input");
-          input.value = input.value.trim() ? `${input.value.trim()}, ${transcript}` : transcript;
-          input.focus();
+          chatInput.value = chatInput.value.trim() ? `${chatInput.value.trim()}, ${transcript}` : transcript;
+          chatInput.focus();
         } else {
           showToast("Didn't catch anything — try again", true);
         }
@@ -738,6 +834,8 @@ async function toggleVoiceRecording() {
         btn.disabled = false;
         label.textContent = "";
         label.classList.add("hidden");
+        chatInput.classList.remove("transcribing-shimmer");
+        chatInput.placeholder = origPlaceholder;
       }
     };
 
@@ -745,6 +843,7 @@ async function toggleVoiceRecording() {
     btn.classList.add("voice-recording");
     label.classList.remove("hidden");
     label.textContent = "0:00";
+    startEqVisualizer(stream);
     _recTimer = setInterval(() => {
       _recSeconds += 1;
       const m = Math.floor(_recSeconds / 60);
@@ -892,6 +991,46 @@ async function confirmParsedItems() {
   const draft = state.parsedDraft;
   if (!draft) return;
 
+  const includeWater = draft.water_ml > 0 && document.getElementById("parsed-water-check").checked;
+  const includeWeight = draft.weight_kg != null && draft.weight_kg > 0 && document.getElementById("parsed-weight-check").checked;
+
+  // 0ms Optimistic UI: clear composer & animate rings + new rows immediately!
+  state.parsedDraft = null;
+  document.getElementById("chat-input").value = "";
+  document.getElementById("parsed-preview").classList.add("hidden");
+
+  if (state.dayData) {
+    const tempBase = -Date.now();
+    const optimisticLogs = draft.items.map((it, idx) => {
+      const tid = tempBase - idx;
+      state.recentAddedIds.add(tid);
+      return {
+        id: tid,
+        log_date: state.date,
+        meal_type: "snack",
+        food_id: it.food_id,
+        food_name: it.food_name,
+        grams: it.grams,
+        kcal: it.kcal,
+        protein_g: it.protein_g,
+        carbs_g: it.carbs_g,
+        fat_g: it.fat_g,
+        fiber_g: it.fiber_g,
+        sugar_g: it.sugar_g,
+        sodium_mg: it.sodium_mg,
+        source: it.source,
+        notes: it.notes || "",
+      };
+    });
+    if (optimisticLogs.length) {
+      state.dayData.logs = [...optimisticLogs, ...state.dayData.logs];
+      recomputeDayTotals(state.dayData);
+    }
+    if (includeWater) state.dayData.water_ml += draft.water_ml;
+    if (includeWeight) state.dayData.weight_kg = draft.weight_kg;
+    renderDay(state.dayData);
+  }
+
   try {
     for (const item of draft.items) {
       if (item._saveToLib && !item.food_id) {
@@ -918,50 +1057,44 @@ async function confirmParsedItems() {
       }
     }
 
+    const tasks = [];
     if (draft.items.length > 0) {
-      await api("/api/logs/batch", {
-        method: "POST",
-        body: JSON.stringify({
-          items: draft.items.map((it) => ({
-            log_date: state.date,
-            meal_type: "snack",
-            food_id: it.food_id,
-            food_name: it.food_name,
-            grams: it.grams,
-            kcal: it.kcal,
-            protein_g: it.protein_g,
-            carbs_g: it.carbs_g,
-            fat_g: it.fat_g,
-            fiber_g: it.fiber_g,
-            sugar_g: it.sugar_g,
-            sodium_mg: it.sodium_mg,
-            source: it.source,
-            notes: it.notes || "",
-          })),
-        }),
-      });
+      tasks.push(
+        api("/api/logs/batch", {
+          method: "POST",
+          body: JSON.stringify({
+            items: draft.items.map((it) => ({
+              log_date: state.date,
+              meal_type: "snack",
+              food_id: it.food_id,
+              food_name: it.food_name,
+              grams: it.grams,
+              kcal: it.kcal,
+              protein_g: it.protein_g,
+              carbs_g: it.carbs_g,
+              fat_g: it.fat_g,
+              fiber_g: it.fiber_g,
+              sugar_g: it.sugar_g,
+              sodium_mg: it.sodium_mg,
+              source: it.source,
+              notes: it.notes || "",
+            })),
+          }),
+        })
+      );
     }
-
-    if (draft.water_ml > 0 && document.getElementById("parsed-water-check").checked) {
-      await api("/api/water", {
-        method: "POST",
-        body: JSON.stringify({ log_date: state.date, amount_ml: draft.water_ml }),
-      });
+    if (includeWater) {
+      tasks.push(api("/api/water", { method: "POST", body: JSON.stringify({ log_date: state.date, amount_ml: draft.water_ml }) }));
     }
-
-    if (draft.weight_kg != null && draft.weight_kg > 0 && document.getElementById("parsed-weight-check").checked) {
-      await api("/api/weights", {
-        method: "POST",
-        body: JSON.stringify({ log_date: state.date, weight_kg: draft.weight_kg }),
-      });
+    if (includeWeight) {
+      tasks.push(api("/api/weights", { method: "POST", body: JSON.stringify({ log_date: state.date, weight_kg: draft.weight_kg }) }));
     }
-
-    state.parsedDraft = null;
-    document.getElementById("chat-input").value = "";
-    document.getElementById("parsed-preview").classList.add("hidden");
-    await Promise.all([loadDay(), loadFoods()]);
-    showToast("Saved");
+    await Promise.all(tasks);
+    // Quietly sync real DB IDs in background
+    loadDay();
+    if (draft.items.some((i) => i._saveToLib)) loadFoods();
   } catch (err) {
+    await loadDay();
     showToast(err.message, true);
   }
 }
@@ -982,6 +1115,36 @@ async function submitEmptyEntry(e) {
   const kcal = parseFloat(document.getElementById("empty-kcal").value) || 0;
   const protein_g = parseFloat(document.getElementById("empty-protein").value) || 0;
   const label = document.getElementById("empty-label").value.trim() || "Quick entry";
+  closeEmptyEntryModal();
+
+  // 0ms Optimistic UI
+  if (state.dayData) {
+    const tid = -Date.now();
+    state.recentAddedIds.add(tid);
+    state.dayData.logs = [
+      {
+        id: tid,
+        log_date: state.date,
+        meal_type: "snack",
+        food_id: null,
+        food_name: label,
+        grams: 0,
+        kcal,
+        protein_g,
+        carbs_g: 0,
+        fat_g: 0,
+        fiber_g: 0,
+        sugar_g: 0,
+        sodium_mg: 0,
+        source: "quick_entry",
+        notes: "",
+      },
+      ...state.dayData.logs,
+    ];
+    recomputeDayTotals(state.dayData);
+    renderDay(state.dayData);
+  }
+
   try {
     await api("/api/logs", {
       method: "POST",
@@ -998,10 +1161,9 @@ async function submitEmptyEntry(e) {
         source: "quick_entry",
       }),
     });
-    closeEmptyEntryModal();
-    await loadDay();
-    showToast("Added");
+    loadDay();
   } catch (err) {
+    await loadDay();
     showToast(err.message, true);
   }
 }
@@ -1040,15 +1202,46 @@ async function submitQuickLog(e) {
   e.preventDefault();
   const fid = Number(document.getElementById("quick-log-food-select").value);
   const grams = parseFloat(document.getElementById("quick-log-grams").value);
+  closeQuickLogModal();
+
+  // 0ms Optimistic UI
+  const food = state.foods.find((f) => f.id === fid);
+  if (state.dayData && food) {
+    const fac = grams / 100.0;
+    const tid = -Date.now();
+    state.recentAddedIds.add(tid);
+    state.dayData.logs = [
+      {
+        id: tid,
+        log_date: state.date,
+        meal_type: "snack",
+        food_id: food.id,
+        food_name: food.name,
+        grams: Math.round(grams * 10) / 10,
+        kcal: Math.round(food.kcal_per_100g * fac * 10) / 10,
+        protein_g: Math.round(food.protein_per_100g * fac * 10) / 10,
+        carbs_g: Math.round(food.carbs_per_100g * fac * 10) / 10,
+        fat_g: Math.round(food.fat_per_100g * fac * 10) / 10,
+        fiber_g: Math.round(food.fiber_per_100g * fac * 10) / 10,
+        sugar_g: Math.round(food.sugar_per_100g * fac * 10) / 10,
+        sodium_mg: Math.round(food.sodium_mg_per_100g * fac * 10) / 10,
+        source: "library",
+        notes: "",
+      },
+      ...state.dayData.logs,
+    ];
+    recomputeDayTotals(state.dayData);
+    renderDay(state.dayData);
+  }
+
   try {
     await api("/api/logs", {
       method: "POST",
       body: JSON.stringify({ log_date: state.date, meal_type: "snack", food_id: fid, grams }),
     });
-    closeQuickLogModal();
-    await loadDay();
-    showToast("Added");
+    loadDay();
   } catch (err) {
+    await loadDay();
     showToast(err.message, true);
   }
 }
@@ -1464,14 +1657,44 @@ window.toggleMealExpand = function (id) {
 };
 
 window.logMealTemplate = async function (id) {
+  // 0ms Optimistic UI
+  const tpl = state.meals.find((m) => m.id === id) || (state.dayData && (state.dayData.quick_meals || []).find((m) => m.id === id));
+  if (state.dayData && tpl && tpl.items) {
+    const tempBase = -Date.now();
+    const newRows = tpl.items.map((it, idx) => {
+      const tid = tempBase - idx;
+      state.recentAddedIds.add(tid);
+      return {
+        id: tid,
+        log_date: state.date,
+        meal_type: "snack",
+        food_id: it.food_id,
+        food_name: it.food_name,
+        grams: it.grams,
+        kcal: it.kcal,
+        protein_g: it.protein_g,
+        carbs_g: it.carbs_g,
+        fat_g: it.fat_g,
+        fiber_g: 0,
+        sugar_g: 0,
+        sodium_mg: 0,
+        source: "meal_template",
+        notes: `Meal: ${tpl.name}`,
+      };
+    });
+    state.dayData.logs = [...newRows, ...state.dayData.logs];
+    recomputeDayTotals(state.dayData);
+    renderDay(state.dayData);
+  }
+
   try {
     await api(`/api/meals/${id}/log`, {
       method: "POST",
       body: JSON.stringify({ log_date: state.date, meal_type: "snack", multiplier: 1.0 }),
     });
-    await loadDay();
-    showToast("Added");
+    loadDay();
   } catch (err) {
+    await loadDay();
     showToast(err.message, true);
   }
 };

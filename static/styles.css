@@ -262,6 +262,73 @@ button {
   80% { transform: translateX(3px); }
 }
 
+/* Satisfying "Oomph" Animations */
+@keyframes row-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.985);
+    background-color: rgba(14, 165, 233, 0.11);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(1px) scale(1);
+    background-color: rgba(14, 165, 233, 0.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    background-color: transparent;
+  }
+}
+
+.row-enter {
+  animation: row-enter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ring-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.065); }
+  100% { transform: scale(1); }
+}
+
+.ring-pop {
+  animation: ring-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Reactive Voice Equalizer Bars */
+.voice-eq {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 16px;
+}
+
+.voice-eq span {
+  display: block;
+  width: 2.5px;
+  height: 4px;
+  border-radius: 9999px;
+  background: currentColor;
+  transition: height 75ms ease-out;
+}
+
+/* Shimmer while transcribing */
+.transcribing-shimmer {
+  background: linear-gradient(90deg, rgba(237, 243, 251, 0.85) 25%, rgba(255, 255, 255, 0.95) 50%, rgba(237, 243, 251, 0.85) 75%) !important;
+  background-size: 200% 100% !important;
+  animation: shimmer-move 1.15s linear infinite;
+}
+
+html[data-theme="dark"] .transcribing-shimmer {
+  background: linear-gradient(90deg, rgba(16, 21, 32, 0.85) 25%, rgba(36, 48, 72, 0.95) 50%, rgba(16, 21, 32, 0.85) 75%) !important;
+  background-size: 200% 100% !important;
+}
+
+@keyframes shimmer-move {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 .btn-primary:disabled,
 .btn-accent:disabled {
   opacity: 0.45;

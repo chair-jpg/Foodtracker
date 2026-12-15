@@ -418,16 +418,16 @@ function renderDay(data) {
   document.getElementById("sum-sugar").textContent = t.sugar_g.toFixed(1);
   document.getElementById("sum-sodium").textContent = Math.round(t.sodium_mg);
 
-  // Auto-adapting Quick Add pills + Quick Nutrition pill
+  // Auto-adapting Quick Add pills (single horizontal swipeable row)
   const strip = document.getElementById("quick-foods-strip");
+  const quickNutrPill = `<button onclick="openEmptyEntryModal()" class="pill-quick !border-sky-300/60 !text-sky-700">+ Quick Nutrition</button>`;
   const mealPills = (data.quick_meals || []).map(
     (m) => `<button onclick="logMealTemplate(${m.id})" class="pill-quick">+ ${escapeHtml(m.name)}</button>`
   );
   const foodPills = (data.quick_foods || []).slice(0, 5).map(
     (f) => `<button onclick="openQuickLogModal(${f.id})" class="pill-quick">+ ${escapeHtml(f.name)}</button>`
   );
-  const quickNutrPill = `<button onclick="openEmptyEntryModal()" class="pill-quick !border-sky-300/60 !text-sky-700">+ Quick Nutrition</button>`;
-  strip.innerHTML = [...mealPills, ...foodPills, quickNutrPill].join("");
+  strip.innerHTML = [quickNutrPill, ...mealPills, ...foodPills].join("");
 
   // Today's Flat Log + Separated Weight Row at Bottom
   const container = document.getElementById("day-logs-container");

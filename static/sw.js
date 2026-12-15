@@ -1,4 +1,4 @@
-const CACHE_NAME = "foodtracker-v28";
+const CACHE_NAME = "foodtracker-v29";
 const ASSETS = ["/", "/static/styles.css", "/static/app.js", "/static/icon.svg", "/manifest.json"];
 
 self.addEventListener("install", (event) => {

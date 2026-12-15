@@ -173,40 +173,56 @@ def generate_json_with_fallback(
         api_key=key,
         http_options=types.HttpOptions(timeout=timeout_ms),
     )
-    model_names = discover_gemini_models(client, preferred_cached=preferred_cached)
-    if not model_names:
-        raise RuntimeError("No usable Gemini models discovered")
 
-    errors: list[str] = []
-    for model_name in model_names:
+    def _try_model(model_name: str) -> tuple[Any, str]:
+        gen_config = build_gemini_config(types, model_name, response_schema=response_schema)
         try:
-            gen_config = build_gemini_config(types, model_name, response_schema=response_schema)
-            try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=gen_config,
+            )
+        except Exception as cfg_exc:
+            err_lower = str(cfg_exc).lower()
+            if "thinking" in err_lower and any(
+                k in err_lower for k in ("invalid", "unsupported", "unknown")
+            ):
+                fallback_kwargs: dict[str, Any] = {"response_mime_type": "application/json"}
+                if response_schema is not None and not model_name.lower().startswith("gemma-"):
+                    fallback_kwargs["response_schema"] = response_schema
                 response = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
-                    config=gen_config,
+                    config=types.GenerateContentConfig(**fallback_kwargs),
                 )
-            except Exception as cfg_exc:
-                err_lower = str(cfg_exc).lower()
-                if "thinking" in err_lower and any(
-                    k in err_lower for k in ("invalid", "unsupported", "unknown")
-                ):
-                    fallback_kwargs: dict[str, Any] = {"response_mime_type": "application/json"}
-                    if response_schema is not None and not model_name.lower().startswith("gemma-"):
-                        fallback_kwargs["response_schema"] = response_schema
-                    response = client.models.generate_content(
-                        model=model_name,
-                        contents=prompt,
-                        config=types.GenerateContentConfig(**fallback_kwargs),
-                    )
-                else:
-                    raise
+            else:
+                raise
+        parsed = parse_json_response(response.text)
+        LOG.info("GEMINI SUCCESS: answered by %s", model_name)
+        return parsed, model_name
 
-            parsed = parse_json_response(response.text)
-            LOG.info("GEMINI SUCCESS: answered by %s", model_name)
-            return parsed, model_name
+    errors: list[str] = []
 
+    # Fast path: try the cached working model directly without calling models.list()
+    if preferred_cached:
+        try:
+            return _try_model(preferred_cached)
+        except Exception as exc:
+            message = str(exc)
+            code = str(getattr(exc, "code", None) or getattr(exc, "status_code", None) or "")
+            upper_msg = message.upper()
+            errors.append(f"{preferred_cached}: {message[:250]}")
+            LOG.warning("GEMINI CACHED MODEL FAILED (%s): %s", preferred_cached, message[:350])
+            if code in {"401", "403"} or "API_KEY_INVALID" in upper_msg or "PERMISSION_DENIED" in upper_msg:
+                raise RuntimeError(f"Gemini authentication error ({preferred_cached}): {message}") from exc
+
+    model_names = [m for m in discover_gemini_models(client, preferred_cached="") if m != preferred_cached]
+    if not model_names:
+        raise RuntimeError("No usable Gemini models discovered: " + " | ".join(errors))
+
+    for model_name in model_names:
+        try:
+            return _try_model(model_name)
         except Exception as exc:
             message = str(exc)
             code = str(getattr(exc, "code", None) or getattr(exc, "status_code", None) or "")

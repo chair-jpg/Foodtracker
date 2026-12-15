@@ -28,12 +28,18 @@ Open `http://127.0.0.1:8000` in your browser.
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 
-## Deploying to the Cloud (Phone + PC Access)
-1. Create a free PostgreSQL database on **Neon** or **Supabase** and copy its connection string.
-2. Push this repo to GitHub (`git push -u origin main`).
-3. Create a free Web Service on **Render** (uses `render.yaml` automatically) or any Docker host (uses `Dockerfile`) and set:
+## Deploying to the Cloud (Phone + PC Access — Free)
+
+### Option A: Vercel + Neon (Recommended — ~1s wake-up)
+1. Create a free PostgreSQL database on **Neon** (`neon.tech`) and copy its `postgresql://...` connection string.
+2. Push this repo to GitHub (`git push`).
+3. Import `chair-jpg/Foodtracker` on **Vercel** (`vercel.com`) — it automatically uses `vercel.json` + `api/index.py`.
+4. Add these **Environment Variables** in Vercel Project Settings:
    - `GEMINI_API_KEY` — your Google AI Studio key
-   - `DATABASE_URL` — your Neon/Supabase Postgres URL
+   - `DATABASE_URL` — your Neon Postgres connection string
    - `APP_PASSWORD` — a personal PIN/passphrase to lock your app
-   - `SESSION_SECRET` — random secret string
-4. Open the deployed URL on your phone and tap **Add to Home Screen**.
+   - `SESSION_SECRET` — any random string
+5. Open your `https://<project>.vercel.app` URL on your phone and tap **Add to Home Screen**.
+
+### Option B: Render + Neon
+Uses `render.yaml` automatically via **New + → Blueprint** on Render.

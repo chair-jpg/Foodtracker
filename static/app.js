@@ -1,6 +1,6 @@
-// FoodTracker Frontend — Light Minimalist UI (Metric: g, kg, ml, kcal, mg)
+// FoodTracker Frontend — Apple-Style Minimalist UI (Metric: g, kg, ml, kcal, mg)
 
-const RING_CIRCUMFERENCE = 2 * Math.PI * 50; // r = 50 -> 314.159
+const RING_CIRCUMFERENCE = 2 * Math.PI * 48; // r = 48 -> 301.593
 
 const state = {
   date: toISODate(new Date()),
@@ -9,9 +9,11 @@ const state = {
   meals: [],
   dayData: null,
   parsedDraft: null,
-  expandedLogId: null,
+  libraryDraft: null,
+  expandedLogId: null, // number | "weight" | null
   expandedFoodId: null,
-  analyticsDays: 30,
+  expandedMealId: null,
+  analyticsDays: 7,
   charts: { weight: null, kcal: null, protein: null },
 };
 
@@ -20,11 +22,6 @@ function toISODate(d) {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
-}
-
-function formatDateDE(iso) {
-  const [y, m, d] = iso.split("-");
-  return `${d}.${m}.${y}`;
 }
 
 function shiftDate(iso, deltaDays) {
@@ -43,14 +40,14 @@ function escapeHtml(str) {
 function showToast(msg, isError = false) {
   const el = document.getElementById("toast");
   el.textContent = msg;
-  el.className = `fixed top-4 right-4 z-50 px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg border ${
+  el.className = `fixed top-4 right-4 z-50 px-4 py-2.5 rounded-2xl text-sm font-semibold shadow-xl border ${
     isError
       ? "bg-rose-50 text-rose-700 border-rose-200"
-      : "bg-white text-slate-800 border-slate-200"
+      : "bg-white text-slate-900 border-slate-200"
   }`;
   el.classList.remove("hidden");
   clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => el.classList.add("hidden"), 2800);
+  showToast._timer = setTimeout(() => el.classList.add("hidden"), 2600);
 }
 
 async function api(url, opts = {}) {
@@ -117,31 +114,45 @@ function bindEvents() {
     }
   });
 
-  // Tabs
-  document.querySelectorAll(".nav-btn").forEach((btn) => {
+  // Top Segmented Tabs
+  document.querySelectorAll(".tab-pill").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
   // Date switcher
   const picker = document.getElementById("date-picker");
+  const syncTodayBtn = () => {
+    const isToday = state.date === toISODate(new Date());
+    document.getElementById("today-jump-btn").classList.toggle("hidden", isToday);
+  };
   picker.addEventListener("change", () => {
     if (picker.value) {
       state.date = picker.value;
+      state.expandedLogId = null;
+      syncTodayBtn();
       loadDay();
-      updateWeighInLabel();
     }
   });
   document.getElementById("prev-day-btn").addEventListener("click", () => {
     state.date = shiftDate(state.date, -1);
     picker.value = state.date;
+    state.expandedLogId = null;
+    syncTodayBtn();
     loadDay();
-    updateWeighInLabel();
   });
   document.getElementById("next-day-btn").addEventListener("click", () => {
     state.date = shiftDate(state.date, 1);
     picker.value = state.date;
+    state.expandedLogId = null;
+    syncTodayBtn();
     loadDay();
-    updateWeighInLabel();
+  });
+  document.getElementById("today-jump-btn").addEventListener("click", () => {
+    state.date = toISODate(new Date());
+    picker.value = state.date;
+    state.expandedLogId = null;
+    syncTodayBtn();
+    loadDay();
   });
 
   // Toggle secondary nutrients
@@ -163,9 +174,16 @@ function bindEvents() {
   });
   document.getElementById("confirm-parsed-btn").addEventListener("click", confirmParsedItems);
 
-  // Quick Empty Entry (kcal + protein only)
+  // Quick Empty Entry (kcal + protein)
   document.getElementById("open-empty-entry-btn").addEventListener("click", openEmptyEntryModal);
   document.getElementById("empty-entry-form").addEventListener("submit", submitEmptyEntry);
+  document.getElementById("number-edit-form").addEventListener("submit", submitNumberEdit);
+
+  // Quick Weight prompt from Today header
+  document.getElementById("quick-add-weight-btn").addEventListener("click", () => {
+    const cur = state.dayData && state.dayData.weight_kg != null ? String(state.dayData.weight_kg) : "";
+    editDayWeight(cur);
+  });
 
   // Log from Library
   document.getElementById("open-manual-log-btn").addEventListener("click", () => openQuickLogModal());
@@ -178,6 +196,15 @@ function bindEvents() {
   document.getElementById("new-food-btn").addEventListener("click", () => openFoodModal());
   document.getElementById("food-form").addEventListener("submit", submitFoodForm);
   document.getElementById("autofill-btn").addEventListener("click", handleAutofillFood);
+  document.getElementById("library-parse-btn").addEventListener("click", handleLibraryParse);
+  document.getElementById("library-chat-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) handleLibraryParse();
+  });
+  document.getElementById("library-cancel-btn").addEventListener("click", () => {
+    state.libraryDraft = null;
+    document.getElementById("library-parsed-preview").classList.add("hidden");
+  });
+  document.getElementById("library-confirm-btn").addEventListener("click", confirmLibraryDraft);
   document.getElementById("salt-converter").addEventListener("input", (e) => {
     const saltG = parseFloat(e.target.value);
     if (!isNaN(saltG) && saltG >= 0) {
@@ -186,19 +213,18 @@ function bindEvents() {
   });
 
   // Saved Meals
-  document.getElementById("new-meal-btn").addEventListener("click", openMealModal);
+  document.getElementById("new-meal-btn").addEventListener("click", () => openMealModal());
   document.getElementById("add-meal-row-btn").addEventListener("click", () => addMealIngredientRow());
   document.getElementById("meal-form").addEventListener("submit", submitMealForm);
 
-  // Trends & Weight
-  document.getElementById("weight-form").addEventListener("submit", submitWeight);
+  // Trends range switcher
   document.querySelectorAll(".range-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.analyticsDays = Number(btn.dataset.range);
       document.querySelectorAll(".range-btn").forEach((b) => {
         b.className = b === btn
-          ? "range-btn btn-primary !py-1 !px-2.5 text-xs"
-          : "range-btn btn-soft !py-1 !px-2.5 text-xs";
+          ? "range-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-xs"
+          : "range-btn px-3 py-1 rounded-lg text-xs font-semibold text-slate-500";
       });
       loadAnalytics();
     });
@@ -213,11 +239,10 @@ function switchTab(tab) {
   ["today", "foods", "trends", "goals"].forEach((t) => {
     document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
   });
-  document.querySelectorAll(".nav-btn").forEach((b) => {
+  document.querySelectorAll(".tab-pill").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === tab);
   });
   if (tab === "trends") {
-    updateWeighInLabel();
     loadAnalytics();
   } else if (tab === "goals") {
     loadGoalsForm();
@@ -228,14 +253,14 @@ function switchTab(tab) {
 }
 
 // ---------- Rings & Day Dashboard ----------
-function setRing(id, current, target, defaultColor, overColor = null) {
+function setRing(id, current, target, strokeVal, overStroke = null) {
   const el = document.getElementById(id);
   const ratio = target > 0 ? Math.min(1, Math.max(0, current / target)) : 0;
   el.style.strokeDashoffset = (RING_CIRCUMFERENCE * (1 - ratio)).toFixed(2);
-  if (overColor && current > target * 1.05) {
-    el.setAttribute("stroke", overColor);
+  if (overStroke && current > target * 1.05) {
+    el.setAttribute("stroke", overStroke);
   } else {
-    el.setAttribute("stroke", defaultColor);
+    el.setAttribute("stroke", strokeVal);
   }
 }
 
@@ -256,38 +281,37 @@ function renderDay(data) {
   // Calories Ring
   document.getElementById("sum-kcal").textContent = Math.round(t.kcal);
   document.getElementById("goal-kcal").textContent = Math.round(g.kcal_target);
-  setRing("ring-kcal", t.kcal, g.kcal_target, "#10b981", "#f43f5e");
+  setRing("ring-kcal", t.kcal, g.kcal_target, "url(#grad-kcal)", "url(#grad-kcal-over)");
   const remKcal = Math.round(g.kcal_target - t.kcal);
   const remKcalEl = document.getElementById("remaining-kcal");
   if (remKcal >= 0) {
     remKcalEl.textContent = `${remKcal} left`;
-    remKcalEl.className = "text-[11px] text-emerald-600 mt-0.5";
+    remKcalEl.className = "text-xs font-semibold text-[#ff6b4a] mt-0.5";
   } else {
     remKcalEl.textContent = `${Math.abs(remKcal)} over`;
-    remKcalEl.className = "text-[11px] text-rose-500 mt-0.5";
+    remKcalEl.className = "text-xs font-semibold text-rose-600 mt-0.5";
   }
 
   // Protein Ring
   document.getElementById("sum-protein").textContent = Math.round(t.protein_g);
   document.getElementById("goal-protein").textContent = Math.round(g.protein_g_target);
-  setRing("ring-protein", t.protein_g, g.protein_g_target, "#6366f1");
+  setRing("ring-protein", t.protein_g, g.protein_g_target, "url(#grad-protein)");
   const remProt = Math.round(g.protein_g_target - t.protein_g);
-  const remProtEl = document.getElementById("remaining-protein");
-  remProtEl.textContent = remProt > 0 ? `${remProt} g left` : "Goal reached";
+  document.getElementById("remaining-protein").textContent = remProt > 0 ? `${remProt} g left` : "Goal hit";
 
   // Water Ring
   document.getElementById("sum-water-l").textContent = (data.water_ml / 1000).toFixed(1);
   document.getElementById("goal-water-l").textContent = (g.water_ml_target / 1000).toFixed(1);
-  setRing("ring-water", data.water_ml, g.water_ml_target, "#0ea5e9");
+  setRing("ring-water", data.water_ml, g.water_ml_target, "url(#grad-water)");
 
-  // Secondary details (hidden until expanded)
+  // Secondary details
   document.getElementById("sum-carbs").textContent = Math.round(t.carbs_g);
   document.getElementById("sum-fat").textContent = Math.round(t.fat_g);
   document.getElementById("sum-fiber").textContent = t.fiber_g.toFixed(1);
   document.getElementById("sum-sugar").textContent = t.sugar_g.toFixed(1);
   document.getElementById("sum-sodium").textContent = Math.round(t.sodium_mg);
 
-  // Clean auto-adapting Quick Add pills (top used foods + saved meals)
+  // Auto-adapting Quick Add pills
   const strip = document.getElementById("quick-foods-strip");
   const mealPills = (data.quick_meals || []).map(
     (m) => `<button onclick="logMealTemplate(${m.id})" class="pill-quick">+ ${escapeHtml(m.name)}</button>`
@@ -297,40 +321,108 @@ function renderDay(data) {
   );
   strip.innerHTML = [...mealPills, ...foodPills].join("");
 
-  // Flat Chronological Log (no meal buckets, tap to expand details)
+  // Today's Flat Log + Separated Weight Row at Bottom
   const container = document.getElementById("day-logs-container");
-  if (!data.logs.length) {
-    container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Nothing logged yet</div>`;
+  const hasLogs = data.logs.length > 0;
+  const hasWeight = data.weight_kg != null;
+
+  if (!hasLogs && !hasWeight) {
+    container.innerHTML = `<div class="p-7 text-center text-sm text-slate-400 font-medium">Nothing logged yet</div>`;
     return;
   }
 
-  container.innerHTML = data.logs
-    .map((item) => {
+  // Group consecutive items that share a "Meal: <name>" tag into one clean collapsible row
+  const groupedEntries = [];
+  for (const item of data.logs) {
+    const isMealItem = item.notes && item.notes.startsWith("Meal: ");
+    const mealName = isMealItem ? item.notes.slice(6).trim() : null;
+    const prev = groupedEntries[groupedEntries.length - 1];
+    if (isMealItem && prev && prev.type === "meal" && prev.mealName === mealName) {
+      prev.items.push(item);
+    } else if (isMealItem) {
+      groupedEntries.push({ type: "meal", key: `meal-${item.id}`, mealName, items: [item] });
+    } else {
+      groupedEntries.push({ type: "single", item });
+    }
+  }
+
+  const foodRowsHtml = groupedEntries
+    .map((entry) => {
+      if (entry.type === "meal") {
+        const expanded = state.expandedLogId === entry.key;
+        const totKcal = Math.round(entry.items.reduce((s, x) => s + x.kcal, 0));
+        const totProt = Math.round(entry.items.reduce((s, x) => s + x.protein_g, 0));
+        const idsJson = JSON.stringify(entry.items.map((x) => x.id));
+        return `
+          <div class="log-row px-4 py-3.5" onclick="toggleLogExpand('${entry.key}')">
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(entry.mealName)}</span>
+                  <span class="text-[11px] font-semibold text-slate-400">${entry.items.length} items ${expanded ? "▴" : "▾"}</span>
+                </div>
+                <div class="text-xs font-medium text-slate-400 mt-0.5 truncate">
+                  ${entry.items.map((x) => `${escapeHtml(x.food_name)} (${x.grams}g)`).join(" · ")}
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="num-bold text-[15px] font-bold text-slate-900">${totKcal} <span class="text-xs font-medium text-slate-400">kcal</span></span>
+                <span class="num-bold px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-600">${totProt}g P</span>
+              </div>
+            </div>
+            ${
+              expanded
+                ? `<div class="mt-3 pt-2.5 border-t border-slate-100 space-y-2" onclick="event.stopPropagation()">
+                    ${entry.items
+                      .map(
+                        (sub) => `
+                      <div class="flex items-center justify-between gap-2 pl-2 border-l-2 border-slate-200 text-xs">
+                        <div class="min-w-0">
+                          <span class="font-semibold text-slate-800">${escapeHtml(sub.food_name)}</span>
+                          <span class="text-slate-400 ml-1">${sub.grams} g · ${Math.round(sub.kcal)} kcal · ${Math.round(sub.protein_g)}g P</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                          <button onclick="editLogGrams(${sub.id}, ${sub.grams})" class="btn-soft !py-0.5 !px-2 text-[11px]">Edit g</button>
+                          <button onclick="deleteLog(${sub.id})" class="btn-soft !py-0.5 !px-2 text-[11px] !text-rose-600 hover:!bg-rose-50">✕</button>
+                        </div>
+                      </div>`
+                      )
+                      .join("")}
+                    <div class="flex justify-end pt-1">
+                      <button onclick='deleteLogGroup(${idsJson})' class="btn-soft !py-1 !px-3 text-xs !text-rose-600 hover:!bg-rose-50">Delete meal</button>
+                    </div>
+                  </div>`
+                : ""
+            }
+          </div>`;
+      }
+
+      const item = entry.item;
       const expanded = state.expandedLogId === item.id;
       const gramsText = item.grams > 0 ? `${item.grams} g` : "";
       return `
-        <div class="log-row px-4 py-3" onclick="toggleLogExpand(${item.id})">
+        <div class="log-row px-4 py-3.5" onclick="toggleLogExpand(${item.id})">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
-              <div class="text-sm font-medium text-slate-900 truncate">${escapeHtml(item.food_name)}</div>
-              ${gramsText ? `<div class="text-xs text-slate-400">${gramsText}</div>` : ""}
+              <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(item.food_name)}</div>
+              ${gramsText ? `<div class="text-xs font-medium text-slate-400 mt-0.5">${gramsText}</div>` : ""}
             </div>
-            <div class="flex items-center gap-3 shrink-0 text-right">
-              <span class="text-sm font-semibold text-slate-900">${Math.round(item.kcal)} <span class="text-xs font-normal text-slate-400">kcal</span></span>
-              <span class="text-xs font-medium text-indigo-600 w-12">${Math.round(item.protein_g)}g P</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="num-bold text-[15px] font-bold text-slate-900">${Math.round(item.kcal)} <span class="text-xs font-medium text-slate-400">kcal</span></span>
+              <span class="num-bold px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-600">${Math.round(item.protein_g)}g P</span>
             </div>
           </div>
           ${
             expanded
-              ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
-                  <div>C ${item.carbs_g}g · F ${item.fat_g}g · Fiber ${item.fiber_g}g · Sugar ${item.sugar_g}g · Na ${Math.round(item.sodium_mg)}mg</div>
+              ? `<div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
+                  <div class="font-medium">C ${item.carbs_g}g · F ${item.fat_g}g · Fiber ${item.fiber_g}g · Sugar ${item.sugar_g}g · Na ${Math.round(item.sodium_mg)}mg</div>
                   <div class="flex items-center gap-1.5">
                     ${
                       item.grams > 0
-                        ? `<button onclick="editLogGrams(${item.id}, ${item.grams})" class="btn-soft !py-1 !px-2.5 text-xs">Edit g</button>`
+                        ? `<button onclick="editLogGrams(${item.id}, ${item.grams})" class="btn-soft !py-1 !px-3 text-xs">Edit g</button>`
                         : ""
                     }
-                    <button onclick="deleteLog(${item.id})" class="btn-soft !py-1 !px-2.5 text-xs !text-rose-600 hover:!bg-rose-50">Delete</button>
+                    <button onclick="deleteLog(${item.id})" class="btn-soft !py-1 !px-3 text-xs !text-rose-600 hover:!bg-rose-50">Delete</button>
                   </div>
                 </div>`
               : ""
@@ -338,11 +430,102 @@ function renderDay(data) {
         </div>`;
     })
     .join("");
+
+  let weightRowHtml = "";
+  if (hasWeight) {
+    const wExpanded = state.expandedLogId === "weight";
+    weightRowHtml = `
+      <div class="weight-row px-4 py-3.5 ${hasLogs ? "border-t-2 border-emerald-100/90" : ""}" onclick="toggleLogExpand('weight')">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 10a4 4 0 0 1 8 0"/><path d="M12 10l2-2"/></svg>
+            <span class="text-[15px] font-semibold text-slate-900">Body Weight</span>
+          </div>
+          <span class="num-bold px-3 py-0.5 rounded-full text-sm font-bold bg-emerald-100/80 text-emerald-700">${Number(data.weight_kg).toFixed(2)} kg</span>
+        </div>
+        ${
+          wExpanded
+            ? `<div class="mt-3 pt-2.5 border-t border-emerald-100 flex items-center justify-end gap-1.5" onclick="event.stopPropagation()">
+                <button onclick="editDayWeight('${data.weight_kg}')" class="btn-soft !bg-white !py-1 !px-3 text-xs">Edit kg</button>
+                <button onclick="deleteDayWeight()" class="btn-soft !bg-white !py-1 !px-3 text-xs !text-rose-600 hover:!bg-rose-50">Delete</button>
+              </div>`
+            : ""
+        }
+      </div>`;
+  }
+
+  container.innerHTML = foodRowsHtml + weightRowHtml;
 }
 
 window.toggleLogExpand = function (id) {
   state.expandedLogId = state.expandedLogId === id ? null : id;
   if (state.dayData) renderDay(state.dayData);
+};
+
+let _numberEditCallback = null;
+
+function openNumberEditModal({ title, label, value, step = "1", min = "0.1", onSave }) {
+  document.getElementById("number-edit-title").textContent = title;
+  document.getElementById("number-edit-label").textContent = label;
+  const input = document.getElementById("number-edit-input");
+  input.value = value ?? "";
+  input.step = step;
+  input.min = min;
+  _numberEditCallback = onSave;
+  document.getElementById("number-edit-modal").classList.remove("hidden");
+  setTimeout(() => {
+    input.focus();
+    input.select();
+  }, 40);
+}
+
+window.closeNumberEditModal = function () {
+  document.getElementById("number-edit-modal").classList.add("hidden");
+  _numberEditCallback = null;
+};
+
+async function submitNumberEdit(e) {
+  e.preventDefault();
+  const val = parseFloat(String(document.getElementById("number-edit-input").value).replace(",", "."));
+  if (isNaN(val) || val <= 0) return showToast("Enter a valid number", true);
+  const cb = _numberEditCallback;
+  closeNumberEditModal();
+  if (cb) await cb(val);
+}
+
+window.editDayWeight = function (currentVal = "") {
+  openNumberEditModal({
+    title: "Body Weight",
+    label: "Weight (kg)",
+    value: currentVal,
+    step: "0.05",
+    min: "25",
+    onSave: async (w) => {
+      if (w <= 20 || w >= 350) return showToast("Enter a valid weight in kg", true);
+      try {
+        await api("/api/weights", {
+          method: "POST",
+          body: JSON.stringify({ log_date: state.date, weight_kg: w }),
+        });
+        state.expandedLogId = null;
+        await loadDay();
+        showToast(`${w.toFixed(2)} kg saved`);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    },
+  });
+};
+
+window.deleteDayWeight = async function () {
+  try {
+    await api(`/api/weights/${state.date}`, { method: "DELETE" });
+    state.expandedLogId = null;
+    await loadDay();
+    showToast("Weight removed");
+  } catch (err) {
+    showToast(err.message, true);
+  }
 };
 
 window.addWater = async function (ml) {
@@ -357,22 +540,39 @@ window.addWater = async function (ml) {
   }
 };
 
-window.editLogGrams = async function (logId, currentGrams) {
-  const input = prompt("Amount in grams (g):", String(currentGrams));
-  if (input === null) return;
-  const grams = parseFloat(input.replace(",", "."));
-  if (isNaN(grams) || grams <= 0) return showToast("Enter a valid number", true);
+window.editLogGrams = function (logId, currentGrams) {
+  openNumberEditModal({
+    title: "Edit Amount",
+    label: "Amount (g)",
+    value: currentGrams,
+    step: "1",
+    min: "1",
+    onSave: async (grams) => {
+      try {
+        await api(`/api/logs/${logId}`, { method: "PUT", body: JSON.stringify({ grams }) });
+        await loadDay();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    },
+  });
+};
+
+window.deleteLog = async function (logId) {
   try {
-    await api(`/api/logs/${logId}`, { method: "PUT", body: JSON.stringify({ grams }) });
+    await api(`/api/logs/${logId}`, { method: "DELETE" });
+    state.expandedLogId = null;
     await loadDay();
   } catch (err) {
     showToast(err.message, true);
   }
 };
 
-window.deleteLog = async function (logId) {
+window.deleteLogGroup = async function (ids) {
   try {
-    await api(`/api/logs/${logId}`, { method: "DELETE" });
+    for (const id of ids) {
+      await api(`/api/logs/${id}`, { method: "DELETE" });
+    }
     state.expandedLogId = null;
     await loadDay();
   } catch (err) {
@@ -419,33 +619,33 @@ function renderParsedDraft() {
   list.innerHTML = draft.items
     .map(
       (item, idx) => `
-      <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3 space-y-2">
+      <div class="bg-[#f5f5f7] rounded-2xl p-3.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="text-sm font-medium text-slate-900 truncate">${escapeHtml(item.food_name)}</span>
-            <span class="px-1.5 py-0.5 text-[10px] rounded-full font-medium ${
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(item.food_name)}</span>
+            <span class="px-2 py-0.5 text-[10px] rounded-full font-bold ${
               item.source === "ai_matched"
-                ? "bg-emerald-50 text-emerald-700"
-                : "bg-amber-50 text-amber-700"
+                ? "bg-emerald-100 text-emerald-700"
+                : "bg-amber-100 text-amber-700"
             }">${item.source === "ai_matched" ? "Library" : "AI"}</span>
           </div>
-          <button onclick="removeDraftItem(${idx})" class="text-slate-400 hover:text-rose-500 text-xs">✕</button>
+          <button onclick="removeDraftItem(${idx})" class="text-slate-400 hover:text-rose-500 text-xs font-bold">✕</button>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2">
             <input type="number" step="1" min="1" value="${item.grams}"
               oninput="updateDraftGrams(${idx}, this.value)"
-              class="input-clean !py-1 !px-2 w-20 text-xs !bg-white" />
-            <span class="text-slate-400">g</span>
-            <span id="draft-macros-${idx}" class="text-slate-600 font-medium ml-1">
-              ${Math.round(item.kcal)} kcal · ${Math.round(item.protein_g)}g P
+              class="input-clean !py-1 !px-2.5 w-20 text-xs font-semibold !bg-white" />
+            <span class="text-slate-400 font-medium">g</span>
+            <span id="draft-macros-${idx}" class="text-slate-700 font-semibold ml-1">
+              ${Math.round(item.kcal)} kcal · <span class="text-indigo-600">${Math.round(item.protein_g)}g P</span>
             </span>
           </div>
           ${
             item.source === "ai_estimate"
-              ? `<label class="flex items-center gap-1 text-slate-500">
-                  <input type="checkbox" ${item._saveToLib ? "checked" : ""} onchange="toggleSaveToLib(${idx}, this.checked)" class="accent-emerald-500" />
+              ? `<label class="flex items-center gap-1 text-slate-600 font-medium">
+                  <input type="checkbox" ${item._saveToLib ? "checked" : ""} onchange="toggleSaveToLib(${idx}, this.checked)" class="accent-[#ff6b4a]" />
                   Save to library
                 </label>`
               : ""
@@ -463,6 +663,15 @@ function renderParsedDraft() {
   } else {
     waterRow.classList.add("hidden");
   }
+
+  const weightRow = document.getElementById("parsed-weight-row");
+  if (draft.weight_kg != null && draft.weight_kg > 0) {
+    weightRow.classList.remove("hidden");
+    document.getElementById("parsed-weight-val").textContent = draft.weight_kg.toFixed(2);
+    document.getElementById("parsed-weight-check").checked = true;
+  } else {
+    weightRow.classList.add("hidden");
+  }
 }
 
 window.updateDraftGrams = function (idx, val) {
@@ -479,7 +688,7 @@ window.updateDraftGrams = function (idx, val) {
   item.sugar_g = Math.round(item.sugar_per_100g * f * 10) / 10;
   item.sodium_mg = Math.round(item.sodium_mg_per_100g * f * 10) / 10;
   const el = document.getElementById(`draft-macros-${idx}`);
-  if (el) el.textContent = `${Math.round(item.kcal)} kcal · ${Math.round(item.protein_g)}g P`;
+  if (el) el.innerHTML = `${Math.round(item.kcal)} kcal · <span class="text-indigo-600">${Math.round(item.protein_g)}g P</span>`;
 };
 
 window.toggleSaveToLib = function (idx, checked) {
@@ -553,11 +762,18 @@ async function confirmParsedItems() {
       });
     }
 
+    if (draft.weight_kg != null && draft.weight_kg > 0 && document.getElementById("parsed-weight-check").checked) {
+      await api("/api/weights", {
+        method: "POST",
+        body: JSON.stringify({ log_date: state.date, weight_kg: draft.weight_kg }),
+      });
+    }
+
     state.parsedDraft = null;
     document.getElementById("chat-input").value = "";
     document.getElementById("parsed-preview").classList.add("hidden");
     await Promise.all([loadDay(), loadFoods()]);
-    showToast("Added");
+    showToast("Saved");
   } catch (err) {
     showToast(err.message, true);
   }
@@ -630,7 +846,7 @@ function updateQuickLogPreview() {
     return;
   }
   const fac = grams / 100.0;
-  box.innerHTML = `<strong class="text-slate-900">${Math.round(food.kcal_per_100g * fac)} kcal</strong> · <span class="text-indigo-600 font-medium">${(food.protein_per_100g * fac).toFixed(1)} g protein</span>`;
+  box.innerHTML = `<strong class="text-base text-slate-900">${Math.round(food.kcal_per_100g * fac)} kcal</strong> <span class="text-slate-400 mx-1">·</span> <strong class="text-base text-indigo-600">${(food.protein_per_100g * fac).toFixed(1)} g protein</strong>`;
 }
 
 async function submitQuickLog(e) {
@@ -650,6 +866,206 @@ async function submitQuickLog(e) {
   }
 }
 
+// ---------- Unified AI Add Food / Meal ----------
+async function handleLibraryParse() {
+  const input = document.getElementById("library-chat-input");
+  const text = input.value.trim();
+  if (!text) return;
+
+  const btn = document.getElementById("library-parse-btn");
+  const btnText = document.getElementById("library-parse-btn-text");
+  btn.disabled = true;
+  btnText.textContent = "Adding…";
+
+  try {
+    const res = await api("/api/library/parse", {
+      method: "POST",
+      body: JSON.stringify({ text }),
+    });
+    state.libraryDraft = res;
+    renderLibraryDraft();
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = "Add";
+  }
+}
+
+function renderLibraryDraft() {
+  const draft = state.libraryDraft;
+  const wrap = document.getElementById("library-parsed-preview");
+  const body = document.getElementById("library-parsed-body");
+  if (!draft) {
+    wrap.classList.add("hidden");
+    return;
+  }
+  wrap.classList.remove("hidden");
+
+  if (draft.kind === "meal") {
+    const totKcal = Math.round((draft.meal_items || []).reduce((s, x) => s + x.kcal, 0));
+    const totProt = Math.round((draft.meal_items || []).reduce((s, x) => s + x.protein_g, 0));
+    const newCount = (draft.meal_items || []).filter((x) => x.is_new).length;
+    body.innerHTML = `
+      <div class="bg-[#f5f5f7] rounded-2xl p-3.5 space-y-2.5 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">New Meal</span>
+          <span id="lib-draft-meal-totals" class="font-bold text-slate-700">${totKcal} kcal · <span class="text-indigo-600">${totProt}g P</span></span>
+        </div>
+        <input id="lib-draft-meal-name" value="${escapeHtml(draft.meal_name || "")}" class="input-clean w-full !bg-white font-semibold text-sm" />
+        <div class="space-y-1.5">
+          ${(draft.meal_items || [])
+            .map(
+              (it, idx) => `
+            <div class="flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-semibold text-slate-800 truncate">${escapeHtml(it.food_name)}</span>
+                ${
+                  it.is_new
+                    ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-700 shrink-0">New · AI</span>`
+                    : ""
+                }
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <input type="number" step="1" min="1" value="${it.grams}"
+                  oninput="updateLibMealGrams(${idx}, this.value)"
+                  class="input-clean !py-0.5 !px-2 w-16 text-xs font-semibold" />
+                <span class="text-slate-400">g</span>
+                <button type="button" onclick="removeLibMealItem(${idx})" class="text-slate-400 hover:text-rose-500 font-bold ml-1">✕</button>
+              </div>
+            </div>`
+            )
+            .join("")}
+        </div>
+        ${
+          newCount > 0
+            ? `<div class="text-[11px] text-amber-700 px-1">${newCount} new food${newCount > 1 ? "s" : ""} will also be added to your library on Save.</div>`
+            : ""
+        }
+      </div>`;
+    return;
+  }
+
+  const f = draft.food;
+  body.innerHTML = `
+    <div class="bg-[#f5f5f7] rounded-2xl p-3.5 space-y-2.5 text-xs">
+      <div class="flex items-center justify-between">
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">New Food · per 100 g</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="col-span-2 space-y-1">
+          <span class="text-slate-500 font-medium">Name</span>
+          <input id="lib-draft-name" value="${escapeHtml(f.name)}" class="input-clean w-full !bg-white font-semibold" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-[#ff6b4a] font-bold">Calories (kcal / 100g)</span>
+          <input id="lib-draft-kcal" type="number" step="0.1" value="${f.kcal_per_100g}" class="input-clean w-full !bg-white font-semibold" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-indigo-500 font-bold">Protein (g / 100g)</span>
+          <input id="lib-draft-protein" type="number" step="0.1" value="${f.protein_per_100g}" class="input-clean w-full !bg-white font-semibold" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-slate-500 font-medium">Carbs (g / 100g)</span>
+          <input id="lib-draft-carbs" type="number" step="0.1" value="${f.carbs_per_100g}" class="input-clean w-full !bg-white" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-slate-500 font-medium">Fat (g / 100g)</span>
+          <input id="lib-draft-fat" type="number" step="0.1" value="${f.fat_per_100g}" class="input-clean w-full !bg-white" />
+        </label>
+        <label class="col-span-2 space-y-1">
+          <span class="text-slate-500 font-medium">Default serving (g)</span>
+          <input id="lib-draft-serving" type="number" step="1" value="${f.default_serving_g}" class="input-clean w-full !bg-white" />
+        </label>
+      </div>
+    </div>`;
+}
+
+window.updateLibMealGrams = function (idx, val) {
+  const g = parseFloat(val);
+  if (!isNaN(g) && g > 0 && state.libraryDraft && state.libraryDraft.meal_items[idx]) {
+    const it = state.libraryDraft.meal_items[idx];
+    it.grams = g;
+    it.kcal = Math.round((it.kcal_per_100g * g) / 10) / 10;
+    it.protein_g = Math.round((it.protein_per_100g * g) / 10) / 10;
+    const totKcal = Math.round(state.libraryDraft.meal_items.reduce((s, x) => s + x.kcal, 0));
+    const totProt = Math.round(state.libraryDraft.meal_items.reduce((s, x) => s + x.protein_g, 0));
+    const el = document.getElementById("lib-draft-meal-totals");
+    if (el) el.innerHTML = `${totKcal} kcal · <span class="text-indigo-600">${totProt}g P</span>`;
+  }
+};
+
+window.removeLibMealItem = function (idx) {
+  if (!state.libraryDraft) return;
+  state.libraryDraft.meal_items.splice(idx, 1);
+  renderLibraryDraft();
+};
+
+async function confirmLibraryDraft() {
+  const draft = state.libraryDraft;
+  if (!draft) return;
+  try {
+    if (draft.kind === "meal") {
+      const name = document.getElementById("lib-draft-meal-name").value.trim();
+      const rawItems = draft.meal_items || [];
+      if (!name || !rawItems.length) return showToast("Meal needs a name and at least 1 ingredient", true);
+
+      // Auto-create any missing AI-estimated foods first
+      const resolvedItems = [];
+      for (const it of rawItems) {
+        let fid = it.food_id;
+        if (!fid) {
+          const created = await api("/api/foods", {
+            method: "POST",
+            body: JSON.stringify({
+              name: it.food_name,
+              brand: "",
+              aliases: "",
+              default_serving_g: it.grams,
+              default_serving_label: `${it.grams} g`,
+              kcal_per_100g: it.kcal_per_100g,
+              protein_per_100g: it.protein_per_100g,
+              carbs_per_100g: it.carbs_per_100g,
+              fat_per_100g: it.fat_per_100g,
+              fiber_per_100g: it.fiber_per_100g,
+              sugar_per_100g: it.sugar_per_100g,
+              sodium_mg_per_100g: it.sodium_mg_per_100g,
+              is_favorite: false,
+            }),
+          });
+          fid = created.id;
+        }
+        resolvedItems.push({ food_id: fid, grams: it.grams });
+      }
+      await api("/api/meals", { method: "POST", body: JSON.stringify({ name, items: resolvedItems }) });
+      showToast("Meal saved");
+    } else {
+      const f = draft.food;
+      const serving = parseFloat(document.getElementById("lib-draft-serving").value) || 100;
+      await api("/api/foods", {
+        method: "POST",
+        body: JSON.stringify({
+          ...f,
+          name: document.getElementById("lib-draft-name").value.trim() || f.name,
+          kcal_per_100g: parseFloat(document.getElementById("lib-draft-kcal").value) || 0,
+          protein_per_100g: parseFloat(document.getElementById("lib-draft-protein").value) || 0,
+          carbs_per_100g: parseFloat(document.getElementById("lib-draft-carbs").value) || 0,
+          fat_per_100g: parseFloat(document.getElementById("lib-draft-fat").value) || 0,
+          default_serving_g: serving,
+          default_serving_label: `${serving} g`,
+        }),
+      });
+      showToast("Food saved");
+    }
+    state.libraryDraft = null;
+    document.getElementById("library-chat-input").value = "";
+    document.getElementById("library-parsed-preview").classList.add("hidden");
+    await Promise.all([loadFoods(document.getElementById("food-search").value), loadMeals(), loadDay()]);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
 // ---------- Personal Food Library ----------
 async function loadFoods(q = "") {
   try {
@@ -663,28 +1079,28 @@ async function loadFoods(q = "") {
 function renderFoodsList() {
   const list = document.getElementById("foods-list");
   if (!state.foods.length) {
-    list.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No foods found</div>`;
+    list.innerHTML = `<div class="p-6 text-center text-sm text-slate-400">No foods found</div>`;
     return;
   }
   list.innerHTML = state.foods
     .map((f) => {
       const expanded = state.expandedFoodId === f.id;
       return `
-        <div class="log-row px-4 py-3" onclick="toggleFoodExpand(${f.id})">
+        <div class="log-row px-4 py-3.5" onclick="toggleFoodExpand(${f.id})">
           <div class="flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-sm font-medium text-slate-900 truncate">${escapeHtml(f.name)}</div>
-              <div class="text-xs text-slate-400">${Math.round(f.kcal_per_100g)} kcal · ${f.protein_per_100g}g P</div>
+              <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(f.name)}</div>
+              <div class="text-xs font-medium text-slate-400 mt-0.5">${Math.round(f.kcal_per_100g)} kcal · <span class="text-indigo-500 font-semibold">${f.protein_per_100g}g P</span></div>
             </div>
             <button onclick="event.stopPropagation(); openQuickLogModal(${f.id})" class="pill-quick shrink-0">+ Add</button>
           </div>
           ${
             expanded
-              ? `<div class="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
-                  <div>C ${f.carbs_per_100g}g · F ${f.fat_per_100g}g · Default ${f.default_serving_g}g</div>
+              ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
+                  <div class="font-medium">C ${f.carbs_per_100g}g · F ${f.fat_per_100g}g · Default ${f.default_serving_g}g</div>
                   <div class="flex gap-1.5">
-                    <button onclick="openFoodModal(${f.id})" class="btn-soft !py-1 !px-2.5 text-xs">Edit</button>
-                    <button onclick="deleteFood(${f.id})" class="btn-soft !py-1 !px-2.5 text-xs !text-rose-600 hover:!bg-rose-50">Delete</button>
+                    <button onclick="openFoodModal(${f.id})" class="btn-soft !py-1 !px-3 text-xs">Edit</button>
+                    <button onclick="deleteFood(${f.id})" class="btn-soft !py-1 !px-3 text-xs !text-rose-600 hover:!bg-rose-50">Delete</button>
                   </div>
                 </div>`
               : ""
@@ -827,21 +1243,38 @@ function renderMealsList() {
   }
   sec.classList.remove("hidden");
   el.innerHTML = state.meals
-    .map(
-      (m) => `
-      <div class="card p-3.5 flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="text-sm font-medium text-slate-900 truncate">${escapeHtml(m.name)}</div>
-          <div class="text-xs text-slate-400">${Math.round(m.total_kcal)} kcal · ${Math.round(m.total_protein_g)}g P</div>
-        </div>
-        <div class="flex gap-1.5 shrink-0">
-          <button onclick="logMealTemplate(${m.id})" class="pill-quick">+ Add</button>
-          <button onclick="deleteMeal(${m.id})" class="text-slate-400 hover:text-rose-500 text-xs px-1">✕</button>
-        </div>
-      </div>`
-    )
+    .map((m) => {
+      const expanded = state.expandedMealId === m.id;
+      const summary = m.items.map((it) => `${it.grams}g ${escapeHtml(it.food_name)}`).join(" · ");
+      return `
+        <div class="log-row px-4 py-3.5" onclick="toggleMealExpand(${m.id})">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(m.name)}</div>
+              <div class="text-xs font-medium text-slate-400 mt-0.5">${Math.round(m.total_kcal)} kcal · <span class="text-indigo-500 font-semibold">${Math.round(m.total_protein_g)}g P</span></div>
+            </div>
+            <button onclick="event.stopPropagation(); logMealTemplate(${m.id})" class="pill-quick shrink-0">+ Add</button>
+          </div>
+          ${
+            expanded
+              ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
+                  <div class="font-medium">${summary}</div>
+                  <div class="flex gap-1.5">
+                    <button onclick="openMealModal(${m.id})" class="btn-soft !py-1 !px-3 text-xs">Edit</button>
+                    <button onclick="deleteMeal(${m.id})" class="btn-soft !py-1 !px-3 text-xs !text-rose-600 hover:!bg-rose-50">Delete</button>
+                  </div>
+                </div>`
+              : ""
+          }
+        </div>`;
+    })
     .join("");
 }
+
+window.toggleMealExpand = function (id) {
+  state.expandedMealId = state.expandedMealId === id ? null : id;
+  renderMealsList();
+};
 
 window.logMealTemplate = async function (id) {
   try {
@@ -857,42 +1290,56 @@ window.logMealTemplate = async function (id) {
 };
 
 window.deleteMeal = async function (id) {
+  if (!confirm("Delete this meal?")) return;
   try {
     await api(`/api/meals/${id}`, { method: "DELETE" });
+    state.expandedMealId = null;
     await Promise.all([loadMeals(), loadDay()]);
   } catch (err) {
     showToast(err.message, true);
   }
 };
 
-function openMealModal() {
-  document.getElementById("meal-name").value = "";
+window.openMealModal = function (mealId = null) {
   document.getElementById("meal-rows").innerHTML = "";
-  addMealIngredientRow();
-  addMealIngredientRow();
+  if (mealId) {
+    const m = state.meals.find((x) => x.id === mealId);
+    if (!m) return;
+    document.getElementById("meal-modal-title").textContent = "Edit Meal";
+    document.getElementById("meal-id").value = m.id;
+    document.getElementById("meal-name").value = m.name;
+    m.items.forEach((it) => addMealIngredientRow(it.food_id, it.grams));
+  } else {
+    document.getElementById("meal-modal-title").textContent = "New Meal";
+    document.getElementById("meal-id").value = "";
+    document.getElementById("meal-name").value = "";
+    addMealIngredientRow();
+    addMealIngredientRow();
+  }
   document.getElementById("meal-modal").classList.remove("hidden");
-}
+};
 
 window.closeMealModal = function () {
   document.getElementById("meal-modal").classList.add("hidden");
 };
 
-function addMealIngredientRow() {
+function addMealIngredientRow(selectedFoodId = null, grams = 100) {
   const row = document.createElement("div");
   row.className = "flex gap-2 items-center";
   const options = state.foods
-    .map((f) => `<option value="${f.id}">${escapeHtml(f.name)}</option>`)
+    .map((f) => `<option value="${f.id}" ${f.id === selectedFoodId ? "selected" : ""}>${escapeHtml(f.name)}</option>`)
     .join("");
   row.innerHTML = `
     <select class="meal-food-sel input-clean flex-1 text-xs">${options}</select>
-    <input type="number" step="1" min="1" value="100" class="meal-food-g input-clean w-20 text-xs" placeholder="g" />
-    <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-rose-500">✕</button>
+    <input type="number" step="1" min="1" value="${grams}" class="meal-food-g input-clean w-20 text-xs font-semibold" placeholder="g" />
+    <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-rose-500 font-bold">✕</button>
   `;
   document.getElementById("meal-rows").appendChild(row);
 }
 
 async function submitMealForm(e) {
   e.preventDefault();
+  const id = document.getElementById("meal-id").value;
   const name = document.getElementById("meal-name").value.trim();
   const rows = [...document.querySelectorAll("#meal-rows > div")];
   const items = rows
@@ -903,7 +1350,11 @@ async function submitMealForm(e) {
     .filter((it) => it.food_id && it.grams > 0);
   if (!name || !items.length) return showToast("Add a name and ingredient", true);
   try {
-    await api("/api/meals", { method: "POST", body: JSON.stringify({ name, items }) });
+    if (id) {
+      await api(`/api/meals/${id}`, { method: "PUT", body: JSON.stringify({ name, items }) });
+    } else {
+      await api("/api/meals", { method: "POST", body: JSON.stringify({ name, items }) });
+    }
     closeMealModal();
     await Promise.all([loadMeals(), loadDay()]);
     showToast("Saved");
@@ -912,29 +1363,7 @@ async function submitMealForm(e) {
   }
 }
 
-// ---------- Weight & Trends ----------
-function updateWeighInLabel() {
-  const lbl = document.getElementById("weigh-in-date-label");
-  if (lbl) lbl.textContent = formatDateDE(state.date);
-}
-
-async function submitWeight(e) {
-  e.preventDefault();
-  const w = parseFloat(document.getElementById("weight-input").value.replace(",", "."));
-  if (isNaN(w) || w <= 20) return;
-  try {
-    await api("/api/weights", {
-      method: "POST",
-      body: JSON.stringify({ log_date: state.date, weight_kg: w }),
-    });
-    document.getElementById("weight-input").value = "";
-    await Promise.all([loadDay(), loadAnalytics()]);
-    showToast(`${w.toFixed(1)} kg saved`);
-  } catch (err) {
-    showToast(err.message, true);
-  }
-}
-
+// ---------- Trends & Smooth Gradient Curves ----------
 async function loadAnalytics() {
   try {
     const data = await api(`/api/analytics?days=${state.analyticsDays}`);
@@ -944,61 +1373,109 @@ async function loadAnalytics() {
   }
 }
 
+function makeAreaGradient(canvasId, rgb, topAlpha = 0.28) {
+  const ctx = document.getElementById(canvasId).getContext("2d");
+  const grad = ctx.createLinearGradient(0, 0, 0, 220);
+  grad.addColorStop(0, `rgba(${rgb}, ${topAlpha})`);
+  grad.addColorStop(1, `rgba(${rgb}, 0.0)`);
+  return grad;
+}
+
 function renderAnalytics(data) {
   const s = data.summary;
-  document.getElementById("kpi-kcal").textContent = s.avg_7d_kcal != null ? `${Math.round(s.avg_7d_kcal)}` : "—";
-  document.getElementById("kpi-protein").textContent = s.avg_7d_protein_g != null ? `${s.avg_7d_protein_g} g` : "—";
-  document.getElementById("kpi-weight").textContent = s.avg_7d_weight_kg != null ? `${s.avg_7d_weight_kg.toFixed(1)} kg` : "—";
-  const deltaEl = document.getElementById("kpi-delta");
-  if (s.weight_delta_7d_kg != null) {
-    const sign = s.weight_delta_7d_kg > 0 ? "+" : "";
-    deltaEl.textContent = `${sign}${s.weight_delta_7d_kg.toFixed(2)} kg`;
-    deltaEl.className = `text-lg font-bold mt-0.5 ${s.weight_delta_7d_kg <= 0 ? "text-emerald-600" : "text-amber-600"}`;
+  const g = data.goals || {};
+  const kcalGoal = g.kcal_target || 2200;
+  const protGoal = g.protein_g_target || 160;
+  const titleEl = document.getElementById("trends-period-title");
+  if (titleEl) titleEl.textContent = `${data.days}-Day Average`;
+
+  // Calories 7d Avg Ring
+  document.getElementById("trend-goal-kcal").textContent = Math.round(kcalGoal);
+  const diffKcalEl = document.getElementById("trend-diff-kcal");
+  if (s.avg_7d_kcal != null) {
+    const avgK = Math.round(s.avg_7d_kcal);
+    document.getElementById("kpi-kcal").textContent = avgK;
+    setRing("trend-ring-kcal", avgK, kcalGoal, "url(#grad-kcal)", "url(#grad-kcal-over)");
+    const diff = Math.round(avgK - kcalGoal);
+    if (diff > 0) {
+      diffKcalEl.textContent = `+${diff} over`;
+      diffKcalEl.className = "text-xs font-semibold text-rose-600 mt-0.5";
+    } else {
+      diffKcalEl.textContent = `${Math.abs(diff)} under`;
+      diffKcalEl.className = "text-xs font-semibold text-emerald-600 mt-0.5";
+    }
   } else {
-    deltaEl.textContent = "—";
-    deltaEl.className = "text-lg font-bold text-slate-400 mt-0.5";
+    document.getElementById("kpi-kcal").textContent = "—";
+    setRing("trend-ring-kcal", 0, kcalGoal, "url(#grad-kcal)");
+    diffKcalEl.textContent = "No data";
+    diffKcalEl.className = "text-xs font-semibold text-slate-400 mt-0.5";
+  }
+
+  // Protein 7d Avg Ring
+  document.getElementById("trend-goal-protein").textContent = Math.round(protGoal);
+  const diffProtEl = document.getElementById("trend-diff-protein");
+  if (s.avg_7d_protein_g != null) {
+    const avgP = Math.round(s.avg_7d_protein_g);
+    document.getElementById("kpi-protein").textContent = avgP;
+    setRing("trend-ring-protein", avgP, protGoal, "url(#grad-protein)");
+    const diffP = Math.round(avgP - protGoal);
+    if (diffP >= 0) {
+      diffProtEl.textContent = diffP === 0 ? "On target" : `+${diffP}g over`;
+      diffProtEl.className = "text-xs font-semibold text-emerald-600 mt-0.5";
+    } else {
+      diffProtEl.textContent = `${Math.abs(diffP)}g under`;
+      diffProtEl.className = "text-xs font-semibold text-indigo-500 mt-0.5";
+    }
+  } else {
+    document.getElementById("kpi-protein").textContent = "—";
+    setRing("trend-ring-protein", 0, protGoal, "url(#grad-protein)");
+    diffProtEl.textContent = "No data";
+    diffProtEl.className = "text-xs font-semibold text-slate-400 mt-0.5";
+  }
+
+  // Weight 7d Avg Ring
+  const goalWEl = document.getElementById("trend-goal-weight");
+  const deltaEl = document.getElementById("kpi-delta");
+  if (s.avg_7d_weight_kg != null) {
+    document.getElementById("kpi-weight").textContent = s.avg_7d_weight_kg.toFixed(1);
+    if (g.goal_weight_kg) {
+      goalWEl.textContent = `/ ${g.goal_weight_kg.toFixed(1)} kg`;
+      const ratio = Math.min(1, Math.max(0.15, 1 - Math.abs(s.avg_7d_weight_kg - g.goal_weight_kg) / Math.max(10, g.goal_weight_kg * 0.25)));
+      setRing("trend-ring-weight", ratio * 100, 100, "url(#grad-weight)");
+      const wDiff = s.avg_7d_weight_kg - g.goal_weight_kg;
+      if (Math.abs(wDiff) < 0.1) {
+        deltaEl.textContent = "At goal";
+        deltaEl.className = "text-xs font-semibold text-emerald-600 mt-0.5";
+      } else if (wDiff > 0) {
+        deltaEl.textContent = `+${wDiff.toFixed(1)} kg over`;
+        deltaEl.className = "text-xs font-semibold text-amber-600 mt-0.5";
+      } else {
+        deltaEl.textContent = `${Math.abs(wDiff).toFixed(1)} kg under`;
+        deltaEl.className = "text-xs font-semibold text-emerald-600 mt-0.5";
+      }
+    } else {
+      goalWEl.textContent = "kg avg";
+      setRing("trend-ring-weight", 100, 100, "url(#grad-weight)");
+      if (s.weight_delta_7d_kg != null) {
+        const sign = s.weight_delta_7d_kg > 0 ? "+" : "";
+        deltaEl.textContent = `${sign}${s.weight_delta_7d_kg.toFixed(2)} kg`;
+        deltaEl.className = `text-xs font-semibold mt-0.5 ${s.weight_delta_7d_kg <= 0 ? "text-emerald-600" : "text-amber-600"}`;
+      } else {
+        deltaEl.textContent = `${data.days}d avg`;
+        deltaEl.className = "text-xs font-semibold text-slate-400 mt-0.5";
+      }
+    }
+  } else {
+    document.getElementById("kpi-weight").textContent = "—";
+    goalWEl.textContent = g.goal_weight_kg ? `/ ${g.goal_weight_kg.toFixed(1)} kg` : "kg";
+    setRing("trend-ring-weight", 0, 100, "url(#grad-weight)");
+    deltaEl.textContent = "No data";
+    deltaEl.className = "text-xs font-semibold text-slate-400 mt-0.5";
   }
 
   const labels = data.daily.map((d) => d.date.slice(5).split("-").reverse().join("."));
-  const g = data.goals || {};
 
-  // Weight Chart
-  if (state.charts.weight) state.charts.weight.destroy();
-  const weightDatasets = [
-    {
-      label: "Daily (kg)",
-      data: data.daily.map((d) => d.weight_kg),
-      backgroundColor: "#94a3b8",
-      pointRadius: 3,
-      showLine: false,
-    },
-    {
-      label: "7d Avg",
-      data: data.daily.map((d) => d.weight_7d_avg),
-      borderColor: "#10b981",
-      borderWidth: 2.5,
-      tension: 0.35,
-      pointRadius: 0,
-      spanGaps: true,
-    },
-  ];
-  if (g.goal_weight_kg) {
-    weightDatasets.push({
-      label: "Goal",
-      data: labels.map(() => g.goal_weight_kg),
-      borderColor: "rgba(244, 63, 94, 0.45)",
-      borderDash: [5, 5],
-      borderWidth: 1.5,
-      pointRadius: 0,
-    });
-  }
-  state.charts.weight = new Chart(document.getElementById("weight-chart"), {
-    type: "line",
-    data: { labels, datasets: weightDatasets },
-    options: chartOptions("kg"),
-  });
-
-  // Calories Chart
+  // Calories: Daily Bars + Smooth Rolling Average Curve + Goal Line
   if (state.charts.kcal) state.charts.kcal.destroy();
   state.charts.kcal = new Chart(document.getElementById("kcal-chart"), {
     type: "bar",
@@ -1007,36 +1484,45 @@ function renderAnalytics(data) {
       datasets: [
         {
           type: "bar",
-          label: "Daily",
+          label: "Daily kcal",
           data: data.daily.map((d) => d.kcal),
-          backgroundColor: "rgba(16, 185, 129, 0.22)",
-          borderRadius: 6,
+          backgroundColor: "rgba(255, 107, 74, 0.34)",
+          hoverBackgroundColor: "rgba(255, 107, 74, 0.55)",
+          borderRadius: 8,
+          barPercentage: 0.6,
+          order: 3,
         },
         {
           type: "line",
-          label: "7d Avg",
+          label: "7-day avg",
           data: data.daily.map((d) => d.kcal_7d_avg),
-          borderColor: "#059669",
-          borderWidth: 2.5,
-          tension: 0.35,
-          pointRadius: 0,
+          borderColor: "#ff5e3a",
+          borderWidth: 3,
+          tension: 0.42,
+          pointRadius: 2.5,
+          pointBackgroundColor: "#ffffff",
+          pointBorderColor: "#ff5e3a",
+          pointBorderWidth: 2,
+          pointHoverRadius: 5,
           spanGaps: true,
+          order: 1,
         },
         {
           type: "line",
           label: "Goal",
-          data: labels.map(() => g.kcal_target || 2200),
-          borderColor: "rgba(148, 163, 184, 0.65)",
+          data: labels.map(() => kcalGoal),
+          borderColor: "rgba(15, 23, 42, 0.25)",
           borderDash: [5, 5],
           borderWidth: 1.5,
           pointRadius: 0,
+          order: 2,
         },
       ],
     },
-    options: chartOptions(""),
+    options: smoothChartOptions(""),
   });
 
-  // Protein Chart
+  // Protein: Daily Bars + Smooth Rolling Average Curve + Goal Line
   if (state.charts.protein) state.charts.protein.destroy();
   state.charts.protein = new Chart(document.getElementById("protein-chart"), {
     type: "bar",
@@ -1045,65 +1531,134 @@ function renderAnalytics(data) {
       datasets: [
         {
           type: "bar",
-          label: "Daily",
+          label: "Daily protein",
           data: data.daily.map((d) => d.protein_g),
-          backgroundColor: "rgba(99, 102, 241, 0.22)",
-          borderRadius: 6,
+          backgroundColor: "rgba(88, 86, 214, 0.30)",
+          hoverBackgroundColor: "rgba(88, 86, 214, 0.52)",
+          borderRadius: 8,
+          barPercentage: 0.6,
+          order: 3,
         },
         {
           type: "line",
-          label: "7d Avg",
+          label: "7-day avg",
           data: data.daily.map((d) => d.protein_7d_avg),
-          borderColor: "#4f46e5",
-          borderWidth: 2.5,
-          tension: 0.35,
-          pointRadius: 0,
+          borderColor: "#5856d6",
+          borderWidth: 3,
+          tension: 0.42,
+          pointRadius: 2.5,
+          pointBackgroundColor: "#ffffff",
+          pointBorderColor: "#5856d6",
+          pointBorderWidth: 2,
+          pointHoverRadius: 5,
           spanGaps: true,
+          order: 1,
         },
         {
           type: "line",
           label: "Goal",
-          data: labels.map(() => g.protein_g_target || 160),
-          borderColor: "rgba(148, 163, 184, 0.65)",
+          data: labels.map(() => protGoal),
+          borderColor: "rgba(15, 23, 42, 0.25)",
           borderDash: [5, 5],
           borderWidth: 1.5,
           pointRadius: 0,
+          order: 2,
         },
       ],
     },
-    options: chartOptions("g"),
+    options: smoothChartOptions("g"),
   });
 
-  // Weekly Table (focused on kcal, protein, weight)
+  // Weight (bottom): Smooth Gradient Trend Curve + Weigh-in Dots
+  if (state.charts.weight) state.charts.weight.destroy();
+  const weightDatasets = [
+    {
+      label: "Trend",
+      data: data.daily.map((d) => d.weight_7d_avg),
+      borderColor: "#10b981",
+      backgroundColor: makeAreaGradient("weight-chart", "16, 185, 129", 0.22),
+      fill: true,
+      borderWidth: 3,
+      tension: 0.45,
+      pointRadius: 0,
+      pointHoverRadius: 5,
+      spanGaps: true,
+    },
+    {
+      label: "Weigh-in",
+      data: data.daily.map((d) => d.weight_kg),
+      borderColor: "#10b981",
+      backgroundColor: "#ffffff",
+      borderWidth: 2,
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      showLine: false,
+    },
+  ];
+  if (g.goal_weight_kg) {
+    weightDatasets.push({
+      label: "Goal",
+      data: labels.map(() => g.goal_weight_kg),
+      borderColor: "rgba(15, 23, 42, 0.22)",
+      borderDash: [5, 5],
+      borderWidth: 1.5,
+      pointRadius: 0,
+    });
+  }
+  state.charts.weight = new Chart(document.getElementById("weight-chart"), {
+    type: "line",
+    data: { labels, datasets: weightDatasets },
+    options: smoothChartOptions("kg", false),
+  });
+
+  // Weekly numbers (inside collapsed details)
   const tbody = document.getElementById("weekly-table-body");
   tbody.innerHTML = [...data.weekly]
     .reverse()
     .map(
       (w) => `
       <tr>
-        <td class="py-2 pr-3 font-medium text-slate-900">${w.week}</td>
-        <td class="py-2 pr-3 text-slate-400">${w.days_logged}/7</td>
-        <td class="py-2 pr-3 text-slate-800">${w.avg_kcal != null ? Math.round(w.avg_kcal) : "—"}</td>
-        <td class="py-2 pr-3 text-indigo-600 font-medium">${w.avg_protein_g != null ? `${w.avg_protein_g}g` : "—"}</td>
-        <td class="py-2 text-emerald-600 font-medium">${w.avg_weight_kg != null ? `${w.avg_weight_kg.toFixed(2)} kg` : "—"}</td>
+        <td class="py-2 pr-3 font-semibold text-slate-900">${w.week}</td>
+        <td class="py-2 pr-3 font-semibold text-[#ff6b4a]">${w.avg_kcal != null ? Math.round(w.avg_kcal) : "—"}</td>
+        <td class="py-2 pr-3 font-semibold text-indigo-600">${w.avg_protein_g != null ? `${Math.round(w.avg_protein_g)}g` : "—"}</td>
+        <td class="py-2 font-semibold text-emerald-600">${w.avg_weight_kg != null ? `${w.avg_weight_kg.toFixed(2)} kg` : "—"}</td>
       </tr>`
     )
     .join("");
 }
 
-function chartOptions(unit) {
+function smoothChartOptions(unit, beginAtZero = true) {
   return {
     responsive: true,
     maintainAspectRatio: false,
     interaction: { mode: "index", intersect: false },
     plugins: {
-      legend: { labels: { color: "#64748b", boxWidth: 10, font: { size: 11 } } },
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: "#1d1d1f",
+        titleColor: "#ffffff",
+        bodyColor: "#e5e7eb",
+        padding: 10,
+        cornerRadius: 12,
+        displayColors: true,
+      },
     },
     scales: {
-      x: { ticks: { color: "#94a3b8", maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+      x: {
+        border: { display: false },
+        ticks: { color: "#94a3b8", maxTicksLimit: 7, font: { size: 11, weight: "500" } },
+        grid: { display: false },
+      },
       y: {
-        ticks: { color: "#94a3b8", font: { size: 10 }, callback: (v) => (unit ? `${v} ${unit}` : v) },
-        grid: { color: "#f1f5f9" },
+        beginAtZero,
+        border: { display: false },
+        ticks: {
+          color: "#94a3b8",
+          maxTicksLimit: 5,
+          font: { size: 11, weight: "500" },
+          callback: (v) => (unit ? `${v} ${unit}` : v),
+        },
+        grid: { color: "rgba(15, 23, 42, 0.045)" },
       },
     },
   };

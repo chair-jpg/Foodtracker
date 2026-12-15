@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.config import BASE_DIR, settings
 from app.database import Base, SessionLocal, engine, get_db
-from app.gemini_service import autofill_food_nutrition, parse_food_input
+from app.gemini_service import autofill_food_nutrition, parse_food_input, parse_library_input
 from app.models import Food, FoodLog, GoalSettings, MealTemplate, MealTemplateItem, WaterLog, WeightLog
 from app.schemas import (
     AutofillFoodRequest,
@@ -34,6 +34,8 @@ from app.schemas import (
     MealTemplateOut,
     ParseFoodRequest,
     ParseFoodResponse,
+    ParseLibraryRequest,
+    ParseLibraryResponse,
     WaterLogCreate,
     WeightLogOut,
     WeightLogUpsert,
@@ -238,6 +240,25 @@ def create_meal(payload: MealTemplateCreate, db: Session = Depends(get_db)):
             raise HTTPException(status_code=404, detail=f"Food {item.food_id} not found")
         tpl.items.append(MealTemplateItem(food_id=item.food_id, grams=item.grams))
     db.add(tpl)
+    db.commit()
+    db.refresh(tpl)
+    return _serialize_template(tpl)
+
+
+@app.put("/api/meals/{meal_id}", response_model=MealTemplateOut)
+def update_meal(meal_id: int, payload: MealTemplateCreate, db: Session = Depends(get_db)):
+    tpl = db.get(MealTemplate, meal_id)
+    if not tpl:
+        raise HTTPException(status_code=404, detail="Meal template not found")
+    tpl.name = payload.name
+    tpl.notes = payload.notes
+    tpl.items.clear()
+    db.flush()
+    for item in payload.items:
+        food = db.get(Food, item.food_id)
+        if not food:
+            raise HTTPException(status_code=404, detail=f"Food {item.food_id} not found")
+        tpl.items.append(MealTemplateItem(food_id=item.food_id, grams=item.grams))
     db.commit()
     db.refresh(tpl)
     return _serialize_template(tpl)
@@ -642,25 +663,23 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
         )
 
     goals = db.get(GoalSettings, 1)
-    recent_7_kcal = [r["kcal"] for r in daily_series[-7:] if r["kcal"] is not None]
-    recent_7_prot = [r["protein_g"] for r in daily_series[-7:] if r["protein_g"] is not None]
-    recent_7_weight = [r["weight_kg"] for r in daily_series[-7:] if r["weight_kg"] is not None]
-    prev_7_weight = [r["weight_kg"] for r in daily_series[-14:-7] if r["weight_kg"] is not None]
+    period_kcal = [r["kcal"] for r in daily_series if r["kcal"] is not None]
+    period_prot = [r["protein_g"] for r in daily_series if r["protein_g"] is not None]
+    period_weight = [r["weight_kg"] for r in daily_series if r["weight_kg"] is not None]
 
+    # Trend delta: compare latest logged weight in period vs earliest logged weight in period
     weight_delta = None
-    if recent_7_weight and prev_7_weight:
-        weight_delta = round(
-            (sum(recent_7_weight) / len(recent_7_weight)) - (sum(prev_7_weight) / len(prev_7_weight)), 2
-        )
+    if len(period_weight) >= 2:
+        weight_delta = round(period_weight[-1] - period_weight[0], 2)
 
     return {
         "days": days,
         "daily": daily_series,
         "weekly": weekly_averages,
         "summary": {
-            "avg_7d_kcal": round(sum(recent_7_kcal) / len(recent_7_kcal), 0) if recent_7_kcal else None,
-            "avg_7d_protein_g": round(sum(recent_7_prot) / len(recent_7_prot), 1) if recent_7_prot else None,
-            "avg_7d_weight_kg": round(sum(recent_7_weight) / len(recent_7_weight), 2) if recent_7_weight else None,
+            "avg_7d_kcal": round(sum(period_kcal) / len(period_kcal), 0) if period_kcal else None,
+            "avg_7d_protein_g": round(sum(period_prot) / len(period_prot), 1) if period_prot else None,
+            "avg_7d_weight_kg": round(sum(period_weight) / len(period_weight), 2) if period_weight else None,
             "weight_delta_7d_kg": weight_delta,
         },
         "goals": GoalSettingsSchema.model_validate(goals).model_dump() if goals else None,
@@ -674,6 +693,15 @@ def api_parse_food(payload: ParseFoodRequest, db: Session = Depends(get_db)):
         return parse_food_input(db, payload.text, default_meal_type=payload.default_meal_type)
     except Exception as exc:
         LOG.exception("Gemini parse failed")
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.post("/api/library/parse", response_model=ParseLibraryResponse)
+def api_parse_library(payload: ParseLibraryRequest, db: Session = Depends(get_db)):
+    try:
+        return parse_library_input(db, payload.text)
+    except Exception as exc:
+        LOG.exception("Gemini library parse failed")
         raise HTTPException(status_code=502, detail=str(exc))
 
 

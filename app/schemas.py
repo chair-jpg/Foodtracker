@@ -219,12 +219,43 @@ class ParsedFoodItem(BaseModel):
 class ParseFoodResponse(BaseModel):
     items: list[ParsedFoodItem]
     water_ml: int = 0
+    weight_kg: float | None = None
     reply: str = ""
     model_used: str = ""
 
 
 class AutofillFoodRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=200)
+
+
+class ParseLibraryRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2000)
+
+
+class ParsedMealIngredient(BaseModel):
+    food_id: int | None = None
+    food_name: str
+    grams: float
+    kcal: float
+    protein_g: float
+    is_new: bool = False
+    kcal_per_100g: float = 0.0
+    protein_per_100g: float = 0.0
+    carbs_per_100g: float = 0.0
+    fat_per_100g: float = 0.0
+    fiber_per_100g: float = 0.0
+    sugar_per_100g: float = 0.0
+    sodium_mg_per_100g: float = 0.0
+
+
+class ParseLibraryResponse(BaseModel):
+    kind: Literal["food", "meal"]
+    food: FoodCreate | None = None
+    meal_name: str | None = None
+    meal_items: list[ParsedMealIngredient] = []
+    unmatched_ingredients: list[str] = []
+    reply: str = ""
+    model_used: str = ""
 
 
 class LoginRequest(BaseModel):

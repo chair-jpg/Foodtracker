@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.gemini_helper import generate_json_with_fallback
 from app.models import AppState, Food, MealTemplate
-from app.schemas import FoodCreate, ParsedFoodItem, ParseFoodResponse
+from app.schemas import (
+    FoodCreate,
+    ParsedFoodItem,
+    ParsedMealIngredient,
+    ParseFoodResponse,
+    ParseLibraryResponse,
+)
 
 LOG = logging.getLogger(__name__)
 MODEL_CACHE_KEY = "gemini_working_model"
@@ -87,11 +93,12 @@ RULES:
 1. Use European/German metric units ONLY (grams `g`, milliliters `ml`, `kcal`, sodium in `mg`).
    Note: European labels list fiber separately from carbohydrates (do NOT add fiber into carbs).
 2. ALWAYS check PERSONAL FOOD LIBRARY first. If an item matches a saved food (by name, brand, or alias), set `food_id` to its exact integer ID.
-   If the user mentions a SAVED MEAL TEMPLATE, expand it into its component items using their exact `food_id` and grams (scaled if the user said half/double).
+   If the user mentions a SAVED MEAL TEMPLATE, expand it into its component items using their exact `food_id` and grams — apply any user modifications (e.g. "without honey", "150ml milk instead of 240", "double oats", "swap Vollmilch for Milsani milk") — AND set `notes` on every expanded item to `"Meal: <exact template name>"` so the UI groups them together visually.
 3. If the user doesn't specify grams (e.g. "2 eggs", "a banana", "1 scoop whey", "a bowl of skyr"), use the library's `default` serving size or realistic European portion weights in grams.
 4. For foods NOT in the library, set `food_id` to null and estimate realistic European per-100g nutrition values (`kcal_per_100g`, `protein_per_100g`, `carbs_per_100g`, `fat_per_100g`, `fiber_per_100g`, `sugar_per_100g`, `sodium_mg_per_100g`).
 5. Detect `meal_type` if mentioned ("for breakfast"/"zum Frühstück" -> "breakfast", "lunch"/"Mittagessen" -> "lunch", "dinner"/"Abendessen" -> "dinner", otherwise use "{default_meal_type}").
 6. If the user mentions drinking plain water (e.g. "500ml water", "ein Glas Wasser"), put the total milliliters in `water_ml` instead of adding water as a food item.
+7. If the user mentions their body weight (e.g. "my weight today is 64.45 kg", "wiege heute 64,5kg"), put the numeric value in kg in `weight_kg` (otherwise `null`) instead of adding it as a food item.
 
 {library_context}
 
@@ -118,6 +125,7 @@ Return ONLY valid JSON matching this exact structure:
     }}
   ],
   "water_ml": 0,
+  "weight_kg": null,
   "reply": "Short friendly 1-sentence confirmation summary"
 }}"""
 
@@ -207,10 +215,17 @@ Return ONLY valid JSON matching this exact structure:
         )
 
     water_ml = int(_safe_float(data.get("water_ml"), 0))
+    weight_kg: float | None = None
+    raw_weight = data.get("weight_kg")
+    if raw_weight is not None:
+        w = _safe_float(raw_weight, 0.0)
+        if 20.0 < w < 350.0:
+            weight_kg = round(w, 2)
     reply = str(data.get("reply") or "").strip()
     return ParseFoodResponse(
         items=parsed_items,
         water_ml=water_ml,
+        weight_kg=weight_kg,
         reply=reply,
         model_used=model_used,
     )
@@ -267,4 +282,183 @@ Return ONLY valid JSON:
         sugar_per_100g=round(_safe_float(data.get("sugar_per_100g")), 1),
         sodium_mg_per_100g=round(_safe_float(data.get("sodium_mg_per_100g")), 1),
         is_favorite=False,
+    )
+
+
+def parse_library_input(db: Session, text: str) -> ParseLibraryResponse:
+    api_key = settings.GEMINI_API_KEY
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is not configured. Add it to your .env file.")
+
+    library_context, food_map = _build_library_context(db)
+    prompt = f"""You are a European/German nutrition database assistant.
+The user wants to add EITHER:
+- a single NEW FOOD item to their personal food library (kind = "food"), OR
+- a NEW MEAL template combining multiple ingredients from their library (kind = "meal").
+
+Decide which one the user intends and return ONLY valid JSON.
+
+RULES FOR kind = "food":
+- Always use the EXACT numbers the user gives (e.g. if they say "360 kcal and 8g protein", use 360 and 8!).
+- If the user gives values per piece/bar/serving (e.g. "1 bar is 45g and has 180 kcal and 5g protein"), convert accurately to per 100 g (`value / serving_g * 100`) and set `default_serving_g` to 45.
+- If the user does not mention per-piece weight, assume the given macros are per 100 g and set `default_serving_g` to 100 (or a typical European piece weight if clearly a single item like a bar/roll).
+- For any secondary macros not mentioned by the user (carbs, fat, fiber, sugar, sodium), set them to 0 unless the user explicitly asks to estimate them.
+- Add helpful lowercase German/English `aliases` for voice matching.
+
+RULES FOR kind = "meal":
+- Match every ingredient against PERSONAL FOOD LIBRARY first using its exact `food_id` and `grams`.
+- If an ingredient is NOT in PERSONAL FOOD LIBRARY, set `food_id` to `null`, set `food_name` to a clean name, set `grams`, AND estimate realistic European per-100 g values (`kcal_per_100g`, `protein_per_100g`, `carbs_per_100g`, `fat_per_100g`, `fiber_per_100g`, `sugar_per_100g`, `sodium_mg_per_100g`) so it can be auto-added to the library!
+
+{library_context}
+
+USER INPUT:
+{text}
+
+Return ONLY valid JSON:
+{{
+  "kind": "food" | "meal",
+  "food": {{
+    "name": "Clean food name",
+    "brand": "",
+    "aliases": "comma-separated aliases",
+    "default_serving_g": 100,
+    "default_serving_label": "100 g",
+    "kcal_per_100g": 0,
+    "protein_per_100g": 0,
+    "carbs_per_100g": 0,
+    "fat_per_100g": 0,
+    "fiber_per_100g": 0,
+    "sugar_per_100g": 0,
+    "sodium_mg_per_100g": 0
+  }} or null,
+  "meal_name": "Meal name" or null,
+  "meal_items": [
+    {{
+      "food_id": 1 or null,
+      "food_name": "Ingredient name",
+      "grams": 250,
+      "kcal_per_100g": 0,
+      "protein_per_100g": 0,
+      "carbs_per_100g": 0,
+      "fat_per_100g": 0,
+      "fiber_per_100g": 0,
+      "sugar_per_100g": 0,
+      "sodium_mg_per_100g": 0
+    }}
+  ],
+  "reply": "Short 1-sentence summary"
+}}"""
+
+    cached = _get_cached_model(db)
+    data, model_used = generate_json_with_fallback(
+        prompt,
+        api_key=api_key,
+        preferred_cached=cached,
+    )
+    _set_cached_model(db, model_used)
+
+    if not isinstance(data, dict):
+        raise RuntimeError("Unexpected Gemini response format")
+
+    kind = str(data.get("kind") or "food").lower().strip()
+    if kind not in {"food", "meal"}:
+        kind = "food"
+
+    reply = str(data.get("reply") or "").strip()
+
+    if kind == "meal":
+        meal_items: list[ParsedMealIngredient] = []
+        for raw in data.get("meal_items") or []:
+            if not isinstance(raw, dict):
+                continue
+            food = None
+            raw_fid = raw.get("food_id")
+            if raw_fid is not None:
+                try:
+                    food = food_map.get(int(raw_fid))
+                except (TypeError, ValueError):
+                    food = None
+
+            if food is not None:
+                grams = max(1.0, _safe_float(raw.get("grams"), food.default_serving_g))
+                fac = grams / 100.0
+                meal_items.append(
+                    ParsedMealIngredient(
+                        food_id=food.id,
+                        food_name=food.name,
+                        grams=round(grams, 1),
+                        kcal=round(food.kcal_per_100g * fac, 1),
+                        protein_g=round(food.protein_per_100g * fac, 1),
+                        is_new=False,
+                        kcal_per_100g=food.kcal_per_100g,
+                        protein_per_100g=food.protein_per_100g,
+                        carbs_per_100g=food.carbs_per_100g,
+                        fat_per_100g=food.fat_per_100g,
+                        fiber_per_100g=food.fiber_per_100g,
+                        sugar_per_100g=food.sugar_per_100g,
+                        sodium_mg_per_100g=food.sodium_mg_per_100g,
+                    )
+                )
+            else:
+                fname = str(raw.get("food_name") or "").strip()
+                if not fname:
+                    continue
+                grams = max(1.0, _safe_float(raw.get("grams"), 100.0))
+                k100 = round(_safe_float(raw.get("kcal_per_100g")), 1)
+                p100 = round(_safe_float(raw.get("protein_per_100g")), 1)
+                c100 = round(_safe_float(raw.get("carbs_per_100g")), 1)
+                f100 = round(_safe_float(raw.get("fat_per_100g")), 1)
+                fi100 = round(_safe_float(raw.get("fiber_per_100g")), 1)
+                su100 = round(_safe_float(raw.get("sugar_per_100g")), 1)
+                so100 = round(_safe_float(raw.get("sodium_mg_per_100g")), 1)
+                fac = grams / 100.0
+                meal_items.append(
+                    ParsedMealIngredient(
+                        food_id=None,
+                        food_name=fname[:160],
+                        grams=round(grams, 1),
+                        kcal=round(k100 * fac, 1),
+                        protein_g=round(p100 * fac, 1),
+                        is_new=True,
+                        kcal_per_100g=k100,
+                        protein_per_100g=p100,
+                        carbs_per_100g=c100,
+                        fat_per_100g=f100,
+                        fiber_per_100g=fi100,
+                        sugar_per_100g=su100,
+                        sodium_mg_per_100g=so100,
+                    )
+                )
+        return ParseLibraryResponse(
+            kind="meal",
+            meal_name=str(data.get("meal_name") or "New Meal").strip()[:160],
+            meal_items=meal_items,
+            unmatched_ingredients=[],
+            reply=reply,
+            model_used=model_used,
+        )
+
+    raw_food = data.get("food") or {}
+    if not isinstance(raw_food, dict):
+        raw_food = {}
+    food_obj = FoodCreate(
+        name=str(raw_food.get("name") or "New Food").strip()[:160],
+        brand=str(raw_food.get("brand") or "").strip()[:120],
+        aliases=str(raw_food.get("aliases") or "").strip()[:250],
+        default_serving_g=max(1.0, _safe_float(raw_food.get("default_serving_g"), 100.0)),
+        default_serving_label=str(raw_food.get("default_serving_label") or "100 g").strip()[:80],
+        kcal_per_100g=round(_safe_float(raw_food.get("kcal_per_100g")), 1),
+        protein_per_100g=round(_safe_float(raw_food.get("protein_per_100g")), 1),
+        carbs_per_100g=round(_safe_float(raw_food.get("carbs_per_100g")), 1),
+        fat_per_100g=round(_safe_float(raw_food.get("fat_per_100g")), 1),
+        fiber_per_100g=round(_safe_float(raw_food.get("fiber_per_100g")), 1),
+        sugar_per_100g=round(_safe_float(raw_food.get("sugar_per_100g")), 1),
+        sodium_mg_per_100g=round(_safe_float(raw_food.get("sodium_mg_per_100g")), 1),
+        is_favorite=False,
+    )
+    return ParseLibraryResponse(
+        kind="food",
+        food=food_obj,
+        reply=reply,
+        model_used=model_used,
     )

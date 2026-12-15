@@ -88,7 +88,6 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="FoodTracker", version="1.0.0", lifespan=lifespan)
 
 PUBLIC_API_PATHS = {
-    "/api/index.py",
     "/api/health",
     "/api/auth/status",
     "/api/auth/login",
@@ -728,7 +727,6 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
 @app.get("/")
-@app.get("/api/index.py")
 def serve_index():
     return FileResponse(str(STATIC_DIR / "index.html"))
 

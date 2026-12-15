@@ -208,13 +208,30 @@ function bindEvents() {
   });
   document.getElementById("cancel-parsed-btn").addEventListener("click", () => {
     state.parsedDraft = null;
-    document.getElementById("parsed-preview").classList.add("hidden");
+    collapseParsedPreview();
   });
   document.getElementById("confirm-parsed-btn").addEventListener("click", confirmParsedItems);
 
   // Quick Empty Entry (kcal + protein) — opened via Quick Nutrition pill
   document.getElementById("empty-entry-form").addEventListener("submit", submitEmptyEntry);
   document.getElementById("number-edit-form").addEventListener("submit", submitNumberEdit);
+  document.getElementById("edit-mode-pieces").addEventListener("click", () => setNumberEditMode("pieces"));
+  document.getElementById("edit-mode-grams").addEventListener("click", () => setNumberEditMode("grams"));
+  document.getElementById("number-edit-input").addEventListener("input", syncNumberEditHint);
+  document.getElementById("number-step-minus").addEventListener("click", () => {
+    const inp = document.getElementById("number-edit-input");
+    const step = _numberEditState.mode === "pieces" ? 1 : 10;
+    const next = Math.max(step === 1 ? 0.5 : 5, (parseFloat(inp.value) || 0) - step);
+    inp.value = Math.round(next * 10) / 10;
+    syncNumberEditHint();
+  });
+  document.getElementById("number-step-plus").addEventListener("click", () => {
+    const inp = document.getElementById("number-edit-input");
+    const step = _numberEditState.mode === "pieces" ? 1 : 10;
+    const next = (parseFloat(inp.value) || 0) + step;
+    inp.value = Math.round(next * 10) / 10;
+    syncNumberEditHint();
+  });
   document.getElementById("chat-input").addEventListener("input", () => {
     const inp = document.getElementById("chat-input");
     if (inp.placeholder !== "What did you eat? (or log your weight)") {
@@ -366,6 +383,25 @@ async function loadDay() {
   }
 }
 
+function getPieceWeight(foodId) {
+  if (!foodId) return null;
+  const f = state.foods.find((x) => x.id === foodId);
+  if (!f || !f.default_serving_g || f.default_serving_g === 100) return null;
+  return f.default_serving_g;
+}
+
+function formatAmountLabel(grams, foodId) {
+  if (!grams || grams <= 0) return "";
+  const pw = getPieceWeight(foodId);
+  if (pw) {
+    const count = Math.round((grams / pw) * 10) / 10;
+    if (count >= 0.5 && Math.abs(count - Math.round(count * 2) / 2) < 0.08) {
+      return `${count}× (${Math.round(grams)} g)`;
+    }
+  }
+  return `${grams} g`;
+}
+
 function renderDay(data) {
   const t = data.totals;
   const g = data.goals;
@@ -491,7 +527,7 @@ function renderDay(data) {
                           <span class="text-slate-400 ml-1">${sub.grams} g · ${Math.round(sub.kcal)} kcal · ${Math.round(sub.protein_g)}g P</span>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
-                          <button onclick="editLogGrams(${sub.id}, ${sub.grams})" class="btn-soft !py-2 !px-3.5 text-xs">Edit</button>
+                          <button onclick="editLogGrams(${sub.id}, ${sub.grams}, ${sub.food_id || 'null'})" class="btn-soft !py-2 !px-3.5 text-xs">Edit</button>
                           <button onclick="deleteLog(${sub.id})" class="btn-soft !py-2 !px-3 text-xs !text-rose-600 hover:!bg-rose-50">✕</button>
                         </div>
                       </div>`
@@ -508,7 +544,7 @@ function renderDay(data) {
 
       const item = entry.item;
       const expanded = state.expandedLogId === item.id;
-      const gramsText = item.grams > 0 ? `${item.grams} g` : "";
+      const gramsText = formatAmountLabel(item.grams, item.food_id);
       const isFresh = state.recentAddedIds.has(item.id);
       return `
         <div data-row-key="log-${item.id}" class="log-row px-4 py-3.5 ${isFresh ? "row-enter" : ""}" onclick="toggleLogExpand(${item.id})">
@@ -529,7 +565,7 @@ function renderDay(data) {
                   <div class="grid grid-cols-2 gap-2.5">
                     ${
                       item.grams > 0
-                        ? `<button onclick="editLogGrams(${item.id}, ${item.grams})" class="btn-soft row-action-btn w-full">Edit</button>`
+                        ? `<button onclick="editLogGrams(${item.id}, ${item.grams}, ${item.food_id || 'null'})" class="btn-soft row-action-btn w-full">Edit</button>`
                         : `<div></div>`
                     }
                     <button onclick="deleteLog(${item.id})" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>
@@ -574,15 +610,81 @@ window.toggleLogExpand = function (id) {
 };
 
 let _numberEditCallback = null;
+let _numberEditState = { pieceWeight: null, mode: "grams" };
 
-function openNumberEditModal({ title, label, value, step = "1", min = "0.1", onSave }) {
-  document.getElementById("number-edit-title").textContent = title;
-  document.getElementById("number-edit-label").textContent = label;
+function syncNumberEditHint() {
+  const hint = document.getElementById("number-edit-hint");
+  const val = parseFloat(String(document.getElementById("number-edit-input").value).replace(",", "."));
+  if (!_numberEditState.pieceWeight || isNaN(val) || val <= 0) {
+    hint.classList.add("hidden");
+    return;
+  }
+  hint.classList.remove("hidden");
+  if (_numberEditState.mode === "pieces") {
+    hint.textContent = `= ${Math.round(val * _numberEditState.pieceWeight)} g (${_numberEditState.pieceWeight} g each)`;
+  } else {
+    const cnt = Math.round((val / _numberEditState.pieceWeight) * 10) / 10;
+    hint.textContent = `= ${cnt}× (${_numberEditState.pieceWeight} g each)`;
+  }
+}
+
+function setNumberEditMode(mode) {
+  const pw = _numberEditState.pieceWeight;
+  if (!pw || _numberEditState.mode === mode) return;
   const input = document.getElementById("number-edit-input");
-  input.value = value ?? "";
-  input.step = step;
-  input.min = min;
+  const cur = parseFloat(String(input.value).replace(",", ".")) || 0;
+  _numberEditState.mode = mode;
+
+  const btnP = document.getElementById("edit-mode-pieces");
+  const btnG = document.getElementById("edit-mode-grams");
+  const lbl = document.getElementById("number-edit-label");
+  if (mode === "pieces") {
+    btnP.className = "py-1.5 rounded-full text-xs font-semibold bg-white text-slate-900 shadow-xs";
+    btnG.className = "py-1.5 rounded-full text-xs font-semibold text-slate-500";
+    lbl.textContent = "Count (pieces)";
+    input.step = "0.5";
+    input.value = cur > 0 ? Math.round((cur / pw) * 10) / 10 : 1;
+  } else {
+    btnG.className = "py-1.5 rounded-full text-xs font-semibold bg-white text-slate-900 shadow-xs";
+    btnP.className = "py-1.5 rounded-full text-xs font-semibold text-slate-500";
+    lbl.textContent = "Amount (g)";
+    input.step = "1";
+    input.value = cur > 0 ? Math.round(cur * pw) : pw;
+  }
+  syncNumberEditHint();
+}
+
+function openNumberEditModal({ title, label, value, step = "1", min = "0.1", pieceWeight = null, onSave }) {
+  document.getElementById("number-edit-title").textContent = title;
+  const input = document.getElementById("number-edit-input");
+  const modeWrap = document.getElementById("number-edit-mode-wrap");
+  const minusBtn = document.getElementById("number-step-minus");
+  const plusBtn = document.getElementById("number-step-plus");
+
+  _numberEditState = { pieceWeight, mode: pieceWeight ? "pieces" : "grams" };
+
+  if (pieceWeight) {
+    modeWrap.classList.remove("hidden");
+    minusBtn.classList.remove("hidden");
+    plusBtn.classList.remove("hidden");
+    document.getElementById("edit-mode-pieces").className = "py-1.5 rounded-full text-xs font-semibold bg-white text-slate-900 shadow-xs";
+    document.getElementById("edit-mode-grams").className = "py-1.5 rounded-full text-xs font-semibold text-slate-500";
+    document.getElementById("number-edit-label").textContent = "Count (pieces)";
+    input.value = Math.round((Number(value) / pieceWeight) * 10) / 10;
+    input.step = "0.5";
+    input.min = "0.5";
+  } else {
+    modeWrap.classList.add("hidden");
+    minusBtn.classList.add("hidden");
+    plusBtn.classList.add("hidden");
+    document.getElementById("number-edit-label").textContent = label;
+    input.value = value ?? "";
+    input.step = step;
+    input.min = min;
+  }
+
   _numberEditCallback = onSave;
+  syncNumberEditHint();
   document.getElementById("number-edit-modal").classList.remove("hidden");
   setTimeout(() => {
     input.focus();
@@ -597,8 +699,11 @@ window.closeNumberEditModal = function () {
 
 async function submitNumberEdit(e) {
   e.preventDefault();
-  const val = parseFloat(String(document.getElementById("number-edit-input").value).replace(",", "."));
+  let val = parseFloat(String(document.getElementById("number-edit-input").value).replace(",", "."));
   if (isNaN(val) || val <= 0) return showToast("Enter a valid number", true);
+  if (_numberEditState.pieceWeight && _numberEditState.mode === "pieces") {
+    val = Math.round(val * _numberEditState.pieceWeight * 10) / 10;
+  }
   const cb = _numberEditCallback;
   closeNumberEditModal();
   if (cb) await cb(val);
@@ -699,13 +804,15 @@ window.addWater = async function (ml) {
   }
 };
 
-window.editLogGrams = function (logId, currentGrams) {
+window.editLogGrams = function (logId, currentGrams, foodId = null) {
+  const pw = getPieceWeight(foodId);
   openNumberEditModal({
     title: "Edit Amount",
     label: "Amount (g)",
     value: currentGrams,
     step: "1",
     min: "1",
+    pieceWeight: pw,
     onSave: async (grams) => {
       // Optimistic 0ms scale + ring update
       if (state.dayData) {
@@ -857,7 +964,6 @@ async function toggleVoiceRecording() {
       label.classList.remove("hidden");
       label.textContent = "…";
       btn.disabled = true;
-      document.getElementById("composer-progress").classList.remove("hidden");
       document.getElementById("transcribing-overlay").classList.remove("hidden");
       chatInput.classList.add("transcribing-shimmer");
 
@@ -894,7 +1000,6 @@ async function toggleVoiceRecording() {
         btn.disabled = false;
         label.textContent = "";
         label.classList.add("hidden");
-        document.getElementById("composer-progress").classList.add("hidden");
         document.getElementById("transcribing-overlay").classList.add("hidden");
         chatInput.classList.remove("transcribing-shimmer");
       }
@@ -1060,6 +1165,19 @@ window.removeDraftItem = function (idx) {
   renderParsedDraft();
 };
 
+function collapseParsedPreview() {
+  const wrap = document.getElementById("parsed-preview");
+  if (!wrap || wrap.classList.contains("hidden")) return;
+  wrap.style.maxHeight = `${wrap.scrollHeight}px`;
+  void wrap.offsetHeight;
+  wrap.classList.add("preview-collapsing");
+  setTimeout(() => {
+    wrap.classList.add("hidden");
+    wrap.classList.remove("preview-collapsing");
+    wrap.style.maxHeight = "";
+  }, 240);
+}
+
 async function confirmParsedItems() {
   const draft = state.parsedDraft;
   if (!draft) return;
@@ -1067,10 +1185,10 @@ async function confirmParsedItems() {
   const includeWater = draft.water_ml > 0 && document.getElementById("parsed-water-check").checked;
   const includeWeight = draft.weight_kg != null && draft.weight_kg > 0 && document.getElementById("parsed-weight-check").checked;
 
-  // 0ms Optimistic UI: clear composer & animate rings + new rows immediately!
+  // Smooth collapse of preview card + instant optimistic ring & row animations
   state.parsedDraft = null;
   document.getElementById("chat-input").value = "";
-  document.getElementById("parsed-preview").classList.add("hidden");
+  collapseParsedPreview();
 
   if (state.dayData) {
     const tempBase = -Date.now();

@@ -8,6 +8,7 @@ const state = {
   foods: [],
   meals: [],
   dayData: null,
+  dayCache: {},
   parsedDraft: null,
   libraryDraft: null,
   expandedLogId: null, // number | "weight" | null
@@ -313,13 +314,36 @@ function setRing(id, current, target, strokeVal, overStroke = null) {
   }
 }
 
-async function loadDay() {
+async function prefetchDay(iso) {
+  if (state.dayCache[iso]) return;
   try {
-    const data = await api(`/api/day/${state.date}`);
-    state.dayData = data;
-    renderDay(data);
+    const data = await api(`/api/day/${iso}`);
+    state.dayCache[iso] = data;
+  } catch {
+    // ignore background prefetch errors
+  }
+}
+
+async function loadDay() {
+  const targetDate = state.date;
+  // 0ms instant render from cache if available
+  const cached = state.dayCache[targetDate];
+  if (cached) {
+    state.dayData = cached;
+    renderDay(cached);
+  }
+  try {
+    const data = await api(`/api/day/${targetDate}`);
+    state.dayCache[targetDate] = data;
+    if (state.date === targetDate) {
+      state.dayData = data;
+      renderDay(data);
+    }
+    // Quietly prefetch adjacent days so ‹ and › feel 0ms instant
+    prefetchDay(shiftDate(targetDate, -1));
+    prefetchDay(shiftDate(targetDate, 1));
   } catch (err) {
-    showToast(err.message, true);
+    if (!cached) showToast(err.message, true);
   }
 }
 

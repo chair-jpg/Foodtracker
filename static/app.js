@@ -78,6 +78,7 @@ async function init() {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
   document.getElementById("date-picker").value = state.date;
+  syncThemeIcons();
   bindEvents();
 
   try {
@@ -112,6 +113,20 @@ function bindEvents() {
       errEl.textContent = err.message;
       errEl.classList.remove("hidden");
     }
+  });
+
+  // Theme toggle
+  document.getElementById("theme-toggle-btn").addEventListener("click", () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    const next = isDark ? "light" : "dark";
+    if (next === "dark") {
+      document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    localStorage.setItem("ft_theme", next);
+    syncThemeIcons();
+    if (state.activeTab === "trends") loadAnalytics();
   });
 
   // Top Segmented Tabs
@@ -223,8 +238,8 @@ function bindEvents() {
       state.analyticsDays = Number(btn.dataset.range);
       document.querySelectorAll(".range-btn").forEach((b) => {
         b.className = b === btn
-          ? "range-btn px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-xs"
-          : "range-btn px-3 py-1 rounded-lg text-xs font-semibold text-slate-500";
+          ? "range-btn px-3.5 py-1 rounded-full text-xs font-semibold bg-white text-[#161614] shadow-xs"
+          : "range-btn px-3.5 py-1 rounded-full text-xs font-semibold text-[#6f6e68]";
       });
       loadAnalytics();
     });
@@ -1475,133 +1490,135 @@ function renderAnalytics(data) {
 
   const labels = data.daily.map((d) => d.date.slice(5).split("-").reverse().join("."));
 
-  // Calories: Daily Bars + Smooth Rolling Average Curve + Goal Line
+  // Calories: Pure Continuous Waveform Signal (No Corporate Bar Charts)
   if (state.charts.kcal) state.charts.kcal.destroy();
   state.charts.kcal = new Chart(document.getElementById("kcal-chart"), {
-    type: "bar",
+    type: "line",
     data: {
       labels,
       datasets: [
         {
-          type: "bar",
-          label: "Daily kcal",
+          label: "Daily",
           data: data.daily.map((d) => d.kcal),
-          backgroundColor: "rgba(255, 107, 74, 0.34)",
-          hoverBackgroundColor: "rgba(255, 107, 74, 0.55)",
-          borderRadius: 8,
-          barPercentage: 0.6,
-          order: 3,
+          borderColor: "rgba(244, 63, 94, 0.35)",
+          borderWidth: 1.25,
+          tension: 0.25,
+          pointRadius: 2.8,
+          pointBackgroundColor: "#ffffff",
+          pointBorderColor: "#f43f5e",
+          pointBorderWidth: 1.5,
+          pointHoverRadius: 5,
+          spanGaps: true,
+          order: 2,
         },
         {
-          type: "line",
-          label: "7-day avg",
+          label: "Rolling avg",
           data: data.daily.map((d) => d.kcal_7d_avg),
-          borderColor: "#ff5e3a",
-          borderWidth: 3,
-          tension: 0.42,
-          pointRadius: 2.5,
-          pointBackgroundColor: "#ffffff",
-          pointBorderColor: "#ff5e3a",
-          pointBorderWidth: 2,
-          pointHoverRadius: 5,
+          borderColor: "#f43f5e",
+          backgroundColor: makeAreaGradient("kcal-chart", "244, 63, 94", 0.16),
+          fill: true,
+          borderWidth: 2,
+          tension: 0.48,
+          pointRadius: 0,
+          pointHoverRadius: 4,
           spanGaps: true,
           order: 1,
         },
         {
-          type: "line",
-          label: "Goal",
+          label: "Target",
           data: labels.map(() => kcalGoal),
-          borderColor: "rgba(15, 23, 42, 0.25)",
-          borderDash: [5, 5],
-          borderWidth: 1.5,
+          borderColor: "rgba(100, 116, 139, 0.32)",
+          borderDash: [3, 5],
+          borderWidth: 1,
           pointRadius: 0,
-          order: 2,
+          order: 3,
         },
       ],
     },
     options: smoothChartOptions(""),
   });
 
-  // Protein: Daily Bars + Smooth Rolling Average Curve + Goal Line
+  // Protein: Pure Continuous Spectral Waveform Signal
   if (state.charts.protein) state.charts.protein.destroy();
   state.charts.protein = new Chart(document.getElementById("protein-chart"), {
-    type: "bar",
+    type: "line",
     data: {
       labels,
       datasets: [
         {
-          type: "bar",
-          label: "Daily protein",
+          label: "Daily",
           data: data.daily.map((d) => d.protein_g),
-          backgroundColor: "rgba(88, 86, 214, 0.30)",
-          hoverBackgroundColor: "rgba(88, 86, 214, 0.52)",
-          borderRadius: 8,
-          barPercentage: 0.6,
-          order: 3,
+          borderColor: "rgba(79, 70, 229, 0.32)",
+          borderWidth: 1.25,
+          tension: 0.25,
+          pointRadius: 2.8,
+          pointBackgroundColor: "#ffffff",
+          pointBorderColor: "#4f46e5",
+          pointBorderWidth: 1.5,
+          pointHoverRadius: 5,
+          spanGaps: true,
+          order: 2,
         },
         {
-          type: "line",
-          label: "7-day avg",
+          label: "Rolling avg",
           data: data.daily.map((d) => d.protein_7d_avg),
-          borderColor: "#5856d6",
-          borderWidth: 3,
-          tension: 0.42,
-          pointRadius: 2.5,
-          pointBackgroundColor: "#ffffff",
-          pointBorderColor: "#5856d6",
-          pointBorderWidth: 2,
-          pointHoverRadius: 5,
+          borderColor: "#4f46e5",
+          backgroundColor: makeAreaGradient("protein-chart", "79, 70, 229", 0.15),
+          fill: true,
+          borderWidth: 2,
+          tension: 0.48,
+          pointRadius: 0,
+          pointHoverRadius: 4,
           spanGaps: true,
           order: 1,
         },
         {
-          type: "line",
-          label: "Goal",
+          label: "Target",
           data: labels.map(() => protGoal),
-          borderColor: "rgba(15, 23, 42, 0.25)",
-          borderDash: [5, 5],
-          borderWidth: 1.5,
+          borderColor: "rgba(100, 116, 139, 0.32)",
+          borderDash: [3, 5],
+          borderWidth: 1,
           pointRadius: 0,
-          order: 2,
+          order: 3,
         },
       ],
     },
     options: smoothChartOptions("g"),
   });
 
-  // Weight (bottom): Smooth Gradient Trend Curve + Weigh-in Dots
+  // Weight: Clinical Biometric Trend Curve
   if (state.charts.weight) state.charts.weight.destroy();
   const weightDatasets = [
     {
       label: "Trend",
       data: data.daily.map((d) => d.weight_7d_avg),
-      borderColor: "#10b981",
-      backgroundColor: makeAreaGradient("weight-chart", "16, 185, 129", 0.22),
+      borderColor: "#059669",
+      backgroundColor: makeAreaGradient("weight-chart", "5, 150, 105", 0.15),
       fill: true,
-      borderWidth: 3,
-      tension: 0.45,
+      borderWidth: 2,
+      tension: 0.4,
       pointRadius: 0,
-      pointHoverRadius: 5,
+      pointHoverRadius: 4.5,
       spanGaps: true,
     },
     {
       label: "Weigh-in",
       data: data.daily.map((d) => d.weight_kg),
-      borderColor: "#10b981",
+      borderColor: "#059669",
       backgroundColor: "#ffffff",
-      borderWidth: 2,
-      pointRadius: 4,
-      pointHoverRadius: 6,
+      borderWidth: 1.8,
+      pointRadius: 3,
+      pointHoverRadius: 5,
       showLine: false,
     },
   ];
   if (g.goal_weight_kg) {
     weightDatasets.push({
-      label: "Goal",
+      label: "Target",
       data: labels.map(() => g.goal_weight_kg),
-      borderColor: "rgba(15, 23, 42, 0.22)",
-      borderDash: [5, 5],
-      borderWidth: 1.5,
+      borderColor: "rgba(100, 116, 139, 0.4)",
+      borderDash: [4, 4],
+      borderWidth: 1.25,
       pointRadius: 0,
     });
   }
@@ -1627,7 +1644,22 @@ function renderAnalytics(data) {
     .join("");
 }
 
+function isDarkTheme() {
+  return document.documentElement.getAttribute("data-theme") === "dark";
+}
+
+function syncThemeIcons() {
+  const dark = isDarkTheme();
+  const moon = document.getElementById("icon-moon");
+  const sun = document.getElementById("icon-sun");
+  if (moon && sun) {
+    moon.classList.toggle("hidden", dark);
+    sun.classList.toggle("hidden", !dark);
+  }
+}
+
 function smoothChartOptions(unit, beginAtZero = true) {
+  const dark = isDarkTheme();
   return {
     responsive: true,
     maintainAspectRatio: false,
@@ -1635,30 +1667,37 @@ function smoothChartOptions(unit, beginAtZero = true) {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: "#1d1d1f",
-        titleColor: "#ffffff",
-        bodyColor: "#e5e7eb",
+        backgroundColor: dark ? "rgba(11, 15, 25, 0.94)" : "#ffffff",
+        borderColor: dark ? "rgba(255, 255, 255, 0.12)" : "#e2e8f0",
+        borderWidth: 1,
+        titleColor: dark ? "#94a3b8" : "#64748b",
+        bodyColor: dark ? "#f8fafc" : "#0f172a",
+        titleFont: { family: "IBM Plex Mono, monospace", size: 11, weight: "500" },
+        bodyFont: { family: "IBM Plex Mono, monospace", size: 12, weight: "600" },
         padding: 10,
-        cornerRadius: 12,
+        cornerRadius: 10,
         displayColors: true,
+        boxWidth: 8,
+        boxHeight: 8,
       },
     },
     scales: {
       x: {
         border: { display: false },
-        ticks: { color: "#94a3b8", maxTicksLimit: 7, font: { size: 11, weight: "500" } },
+        ticks: { color: dark ? "#64748b" : "#94a3b8", maxTicksLimit: 7, font: { family: "IBM Plex Mono, monospace", size: 10 } },
         grid: { display: false },
       },
       y: {
+        position: "right",
         beginAtZero,
         border: { display: false },
         ticks: {
-          color: "#94a3b8",
+          color: dark ? "#64748b" : "#94a3b8",
           maxTicksLimit: 5,
-          font: { size: 11, weight: "500" },
+          font: { family: "IBM Plex Mono, monospace", size: 10 },
           callback: (v) => (unit ? `${v} ${unit}` : v),
         },
-        grid: { color: "rgba(15, 23, 42, 0.045)" },
+        grid: { color: dark ? "rgba(255, 255, 255, 0.05)" : "#f1f5f9", tickLength: 0 },
       },
     },
   };

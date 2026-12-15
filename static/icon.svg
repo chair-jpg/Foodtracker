@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
     <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ff5e3a"/>
-      <stop offset="100%" stop-color="#ff9500"/>
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#4f46e5"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="16" fill="#ffffff" stroke="#e5e7eb" stroke-width="2"/>
-  <circle cx="32" cy="32" r="17" fill="none" stroke="#fff0ec" stroke-width="6"/>
-  <circle cx="32" cy="32" r="17" fill="none" stroke="url(#g)" stroke-width="6" stroke-dasharray="78 107" stroke-linecap="round" transform="rotate(-90 32 32) scale(1 -1) translate(0 -64)"/>
-  <circle cx="32" cy="32" r="5" fill="#5856d6"/>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <circle cx="32" cy="32" r="20" fill="none" stroke="#e2e8f0" stroke-width="1"/>
+  <circle cx="32" cy="32" r="15" fill="none" stroke="url(#g)" stroke-width="2.8" stroke-dasharray="68 95" stroke-linecap="round" transform="rotate(-90 32 32) scale(1 -1) translate(0 -64)"/>
+  <circle cx="32" cy="32" r="2.5" fill="#0f1115"/>
 </svg>

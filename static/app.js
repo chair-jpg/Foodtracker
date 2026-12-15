@@ -60,14 +60,14 @@ function escapeHtml(str) {
 function showToast(msg, isError = false) {
   const el = document.getElementById("toast");
   el.textContent = msg;
-  el.className = `fixed top-4 right-4 z-50 px-4 py-2.5 rounded-2xl text-sm font-semibold shadow-xl border ${
+  el.className = `fixed top-4 z-50 px-4 py-2 rounded-full text-xs font-semibold shadow-xl border backdrop-blur-md whitespace-nowrap toast-pop ${
     isError
-      ? "bg-rose-50 text-rose-700 border-rose-200"
-      : "bg-white text-slate-900 border-slate-200"
+      ? "bg-rose-50/95 text-rose-700 border-rose-200"
+      : "bg-slate-900/92 text-white border-white/10"
   }`;
   el.classList.remove("hidden");
   clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => el.classList.add("hidden"), 2600);
+  showToast._timer = setTimeout(() => el.classList.add("hidden"), 2200);
 }
 
 async function api(url, opts = {}) {
@@ -422,7 +422,7 @@ function renderDay(data) {
   const strip = document.getElementById("quick-foods-strip");
   const quickNutrPill = `<button onclick="openEmptyEntryModal()" class="pill-quick !border-sky-300/60 !text-sky-700">+ Quick Nutrition</button>`;
   const mealPills = (data.quick_meals || []).map(
-    (m) => `<button onclick="logMealTemplate(${m.id})" class="pill-quick">+ ${escapeHtml(m.name)}</button>`
+    (m) => `<button onclick="logMealTemplate(${m.id}, this)" class="pill-quick">+ ${escapeHtml(m.name)}</button>`
   );
   const foodPills = (data.quick_foods || []).slice(0, 5).map(
     (f) => `<button onclick="openQuickLogModal(${f.id})" class="pill-quick">+ ${escapeHtml(f.name)}</button>`
@@ -1102,6 +1102,11 @@ async function confirmParsedItems() {
     if (includeWater) state.dayData.water_ml += draft.water_ml;
     if (includeWeight) state.dayData.weight_kg = draft.weight_kg;
     renderDay(state.dayData);
+    const addedK = Math.round(draft.items.reduce((s, x) => s + x.kcal, 0));
+    const addedP = Math.round(draft.items.reduce((s, x) => s + x.protein_g, 0));
+    if (draft.items.length) showToast(`✓ Added · +${addedK} kcal · ${addedP}g P`);
+    else if (includeWeight) showToast(`✓ Weight ${draft.weight_kg.toFixed(2)} kg`);
+    else if (includeWater) showToast(`✓ +${draft.water_ml} ml water`);
   }
 
   try {
@@ -1216,6 +1221,7 @@ async function submitEmptyEntry(e) {
     ];
     recomputeDayTotals(state.dayData);
     renderDay(state.dayData);
+    showToast(`✓ ${label} · +${Math.round(kcal)} kcal · ${Math.round(protein_g)}g P`);
   }
 
   try {
@@ -1305,6 +1311,7 @@ async function submitQuickLog(e) {
     ];
     recomputeDayTotals(state.dayData);
     renderDay(state.dayData);
+    showToast(`✓ ${food.name} · +${Math.round(food.kcal_per_100g * fac)} kcal · ${Math.round(food.protein_per_100g * fac)}g P`);
   }
 
   try {
@@ -1729,7 +1736,17 @@ window.toggleMealExpand = function (id) {
   renderMealsList();
 };
 
-window.logMealTemplate = async function (id) {
+window.logMealTemplate = async function (id, btnEl = null) {
+  if (btnEl) {
+    const orig = btnEl.textContent;
+    btnEl.classList.add("pill-added");
+    btnEl.textContent = "✓ Added";
+    setTimeout(() => {
+      btnEl.classList.remove("pill-added");
+      btnEl.textContent = orig;
+    }, 750);
+  }
+
   // 0ms Optimistic UI
   const tpl = state.meals.find((m) => m.id === id) || (state.dayData && (state.dayData.quick_meals || []).find((m) => m.id === id));
   if (state.dayData && tpl && tpl.items) {
@@ -1758,6 +1775,7 @@ window.logMealTemplate = async function (id) {
     state.dayData.logs = [...newRows, ...state.dayData.logs];
     recomputeDayTotals(state.dayData);
     renderDay(state.dayData);
+    showToast(`✓ ${tpl.name} · +${Math.round(tpl.total_kcal)} kcal · ${Math.round(tpl.total_protein_g)}g P`);
   }
 
   try {

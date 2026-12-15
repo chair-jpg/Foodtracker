@@ -294,13 +294,13 @@ button {
 @keyframes row-enter {
   0% {
     opacity: 0;
-    transform: translateY(-10px) scale(0.985);
-    background-color: rgba(14, 165, 233, 0.11);
+    transform: translateY(-14px) scale(0.975);
+    background-color: rgba(16, 185, 129, 0.16);
   }
-  60% {
+  55% {
     opacity: 1;
     transform: translateY(1px) scale(1);
-    background-color: rgba(14, 165, 233, 0.06);
+    background-color: rgba(16, 185, 129, 0.09);
   }
   100% {
     opacity: 1;
@@ -310,7 +310,31 @@ button {
 }
 
 .row-enter {
-  animation: row-enter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: row-enter 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes toast-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.toast-pop {
+  left: 50%;
+  transform: translateX(-50%);
+  animation: toast-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pill-added {
+  background: #10b981 !important;
+  border-color: #10b981 !important;
+  color: #ffffff !important;
+  transform: scale(1.04);
 }
 
 @keyframes ring-pop {

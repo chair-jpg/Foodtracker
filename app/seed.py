@@ -1,0 +1,173 @@
+from __future__ import annotations
+
+from sqlalchemy.orm import Session
+
+from app.models import AppState, Food, GoalSettings
+
+STARTER_FOODS = [
+    {
+        "name": "Skyr Natur",
+        "brand": "Generic EU",
+        "aliases": "skyr, my skyr",
+        "default_serving_g": 250.0,
+        "default_serving_label": "250 g (1/2 Becher)",
+        "kcal_per_100g": 63.0,
+        "protein_per_100g": 11.0,
+        "carbs_per_100g": 4.0,
+        "fat_per_100g": 0.2,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 4.0,
+        "sodium_mg_per_100g": 40.0,
+        "is_favorite": True,
+    },
+    {
+        "name": "Magerquark",
+        "brand": "Generic DE",
+        "aliases": "quark, speisequark",
+        "default_serving_g": 250.0,
+        "default_serving_label": "250 g",
+        "kcal_per_100g": 67.0,
+        "protein_per_100g": 12.0,
+        "carbs_per_100g": 4.0,
+        "fat_per_100g": 0.3,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 4.0,
+        "sodium_mg_per_100g": 40.0,
+        "is_favorite": True,
+    },
+    {
+        "name": "Haferflocken (zart)",
+        "brand": "Generic DE",
+        "aliases": "oats, hafer, oatmeal",
+        "default_serving_g": 60.0,
+        "default_serving_label": "60 g",
+        "kcal_per_100g": 372.0,
+        "protein_per_100g": 13.5,
+        "carbs_per_100g": 58.7,
+        "fat_per_100g": 7.0,
+        "fiber_per_100g": 10.0,
+        "sugar_per_100g": 0.7,
+        "sodium_mg_per_100g": 4.0,
+        "is_favorite": True,
+    },
+    {
+        "name": "Hähnchenbrustfilet (roh)",
+        "brand": "Generic",
+        "aliases": "chicken breast, hähnchen, chicken",
+        "default_serving_g": 200.0,
+        "default_serving_label": "200 g",
+        "kcal_per_100g": 110.0,
+        "protein_per_100g": 23.0,
+        "carbs_per_100g": 0.0,
+        "fat_per_100g": 1.8,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 0.0,
+        "sodium_mg_per_100g": 65.0,
+        "is_favorite": True,
+    },
+    {
+        "name": "Ei (Größe M)",
+        "brand": "Generic",
+        "aliases": "egg, eggs, eier, hühnerei",
+        "default_serving_g": 60.0,
+        "default_serving_label": "1 Ei (60 g)",
+        "kcal_per_100g": 143.0,
+        "protein_per_100g": 12.6,
+        "carbs_per_100g": 0.7,
+        "fat_per_100g": 9.5,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 0.4,
+        "sodium_mg_per_100g": 142.0,
+        "is_favorite": True,
+    },
+    {
+        "name": "Banane",
+        "brand": "Fresh",
+        "aliases": "banana, bananen",
+        "default_serving_g": 120.0,
+        "default_serving_label": "1 mittelgroße (120 g)",
+        "kcal_per_100g": 89.0,
+        "protein_per_100g": 1.1,
+        "carbs_per_100g": 20.0,
+        "fat_per_100g": 0.3,
+        "fiber_per_100g": 2.6,
+        "sugar_per_100g": 12.2,
+        "sodium_mg_per_100g": 1.0,
+        "is_favorite": True,
+    },
+    {
+        "name": "Whey Protein",
+        "brand": "Generic",
+        "aliases": "protein powder, whey, protein shake",
+        "default_serving_g": 30.0,
+        "default_serving_label": "1 Scoop (30 g)",
+        "kcal_per_100g": 385.0,
+        "protein_per_100g": 78.0,
+        "carbs_per_100g": 6.0,
+        "fat_per_100g": 5.5,
+        "fiber_per_100g": 1.0,
+        "sugar_per_100g": 4.0,
+        "sodium_mg_per_100g": 200.0,
+        "is_favorite": True,
+    },
+    {
+        "name": "Basmati Reis (ungekocht)",
+        "brand": "Generic",
+        "aliases": "rice, reis, basmati",
+        "default_serving_g": 80.0,
+        "default_serving_label": "80 g trocken",
+        "kcal_per_100g": 350.0,
+        "protein_per_100g": 7.5,
+        "carbs_per_100g": 77.0,
+        "fat_per_100g": 0.8,
+        "fiber_per_100g": 1.3,
+        "sugar_per_100g": 0.2,
+        "sodium_mg_per_100g": 5.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Vollkornbrot",
+        "brand": "Generic DE",
+        "aliases": "brot, bread, wholegrain bread",
+        "default_serving_g": 55.0,
+        "default_serving_label": "1 Scheibe (55 g)",
+        "kcal_per_100g": 215.0,
+        "protein_per_100g": 7.5,
+        "carbs_per_100g": 38.0,
+        "fat_per_100g": 1.8,
+        "fiber_per_100g": 7.5,
+        "sugar_per_100g": 3.0,
+        "sodium_mg_per_100g": 440.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Olivenöl",
+        "brand": "Generic",
+        "aliases": "olive oil, öl",
+        "default_serving_g": 10.0,
+        "default_serving_label": "1 EL (10 g)",
+        "kcal_per_100g": 884.0,
+        "protein_per_100g": 0.0,
+        "carbs_per_100g": 0.0,
+        "fat_per_100g": 100.0,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 0.0,
+        "sodium_mg_per_100g": 0.0,
+        "is_favorite": False,
+    },
+]
+
+
+def ensure_defaults(db: Session) -> None:
+    goals = db.get(GoalSettings, 1)
+    if goals is None:
+        db.add(GoalSettings(id=1))
+        db.commit()
+
+    seeded = db.get(AppState, "starter_seeded")
+    if seeded is None:
+        if db.query(Food).count() == 0:
+            for item in STARTER_FOODS:
+                db.add(Food(**item))
+        db.add(AppState(key="starter_seeded", value="1"))
+        db.commit()

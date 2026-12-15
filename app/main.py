@@ -1,0 +1,678 @@
+from __future__ import annotations
+
+import hashlib
+import hmac
+import logging
+from contextlib import asynccontextmanager
+from datetime import date, timedelta
+from typing import Any
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.config import BASE_DIR, settings
+from app.database import Base, SessionLocal, engine, get_db
+from app.gemini_service import autofill_food_nutrition, parse_food_input
+from app.models import Food, FoodLog, GoalSettings, MealTemplate, MealTemplateItem, WaterLog, WeightLog
+from app.schemas import (
+    AutofillFoodRequest,
+    FoodCreate,
+    FoodLogBatchCreate,
+    FoodLogCreate,
+    FoodLogOut,
+    FoodLogUpdate,
+    FoodOut,
+    FoodUpdate,
+    GoalSettingsSchema,
+    LogMealTemplateRequest,
+    LoginRequest,
+    MealTemplateCreate,
+    MealTemplateItemOut,
+    MealTemplateOut,
+    ParseFoodRequest,
+    ParseFoodResponse,
+    WaterLogCreate,
+    WeightLogOut,
+    WeightLogUpsert,
+)
+from app.seed import ensure_defaults
+
+logging.basicConfig(level=logging.INFO)
+LOG = logging.getLogger(__name__)
+
+SESSION_COOKIE = "ft_session"
+
+
+def _expected_token() -> str:
+    return hmac.new(
+        settings.SESSION_SECRET.encode("utf-8"),
+        settings.APP_PASSWORD.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _is_authenticated(request: Request) -> bool:
+    if not settings.APP_PASSWORD:
+        return True
+    token = request.cookies.get(SESSION_COOKIE, "")
+    return hmac.compare_digest(token, _expected_token())
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        ensure_defaults(db)
+    finally:
+        db.close()
+    yield
+
+
+app = FastAPI(title="FoodTracker", version="1.0.0", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def auth_middleware(request: Request, call_next):
+    path = request.url.path
+    if (
+        settings.APP_PASSWORD
+        and path.startswith("/api/")
+        and path not in {"/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/logout"}
+    ):
+        if not _is_authenticated(request):
+            return JSONResponse(status_code=401, content={"detail": "Authentication required"})
+    return await call_next(request)
+
+
+# ---------- Health & Auth ----------
+@app.get("/api/health")
+def health():
+    return {
+        "status": "ok",
+        "gemini_configured": bool(settings.GEMINI_API_KEY),
+        "auth_enabled": bool(settings.APP_PASSWORD),
+    }
+
+
+@app.get("/api/auth/status")
+def auth_status(request: Request):
+    return {
+        "auth_enabled": bool(settings.APP_PASSWORD),
+        "authenticated": _is_authenticated(request),
+        "gemini_configured": bool(settings.GEMINI_API_KEY),
+    }
+
+
+@app.post("/api/auth/login")
+def login(payload: LoginRequest, response: Response):
+    if not settings.APP_PASSWORD:
+        return {"authenticated": True}
+    if not hmac.compare_digest(payload.password, settings.APP_PASSWORD):
+        raise HTTPException(status_code=401, detail="Invalid password")
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=_expected_token(),
+        httponly=True,
+        samesite="lax",
+        max_age=60 * 60 * 24 * 30,
+    )
+    return {"authenticated": True}
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response):
+    response.delete_cookie(SESSION_COOKIE)
+    return {"authenticated": False}
+
+
+# ---------- Foods (Personal Library) ----------
+@app.get("/api/foods", response_model=list[FoodOut])
+def list_foods(q: str = "", db: Session = Depends(get_db)):
+    query = db.query(Food)
+    if q.strip():
+        like = f"%{q.strip()}%"
+        query = query.filter(
+            Food.name.ilike(like) | Food.brand.ilike(like) | Food.aliases.ilike(like)
+        )
+    return query.order_by(Food.is_favorite.desc(), Food.use_count.desc(), Food.name.asc()).all()
+
+
+@app.post("/api/foods", response_model=FoodOut, status_code=201)
+def create_food(payload: FoodCreate, db: Session = Depends(get_db)):
+    food = Food(**payload.model_dump())
+    db.add(food)
+    db.commit()
+    db.refresh(food)
+    return food
+
+
+@app.put("/api/foods/{food_id}", response_model=FoodOut)
+def update_food(food_id: int, payload: FoodUpdate, db: Session = Depends(get_db)):
+    food = db.get(Food, food_id)
+    if not food:
+        raise HTTPException(status_code=404, detail="Food not found")
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(food, k, v)
+    db.commit()
+    db.refresh(food)
+    return food
+
+
+@app.delete("/api/foods/{food_id}")
+def delete_food(food_id: int, db: Session = Depends(get_db)):
+    food = db.get(Food, food_id)
+    if not food:
+        raise HTTPException(status_code=404, detail="Food not found")
+    db.delete(food)
+    db.commit()
+    return {"deleted": True}
+
+
+@app.post("/api/foods/autofill", response_model=FoodCreate)
+def autofill_food(payload: AutofillFoodRequest, db: Session = Depends(get_db)):
+    try:
+        return autofill_food_nutrition(db, payload.query)
+    except Exception as exc:
+        LOG.exception("Gemini autofill failed")
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+# ---------- Meal Templates ----------
+def _serialize_template(t: MealTemplate) -> MealTemplateOut:
+    items_out: list[MealTemplateItemOut] = []
+    tot_g = tot_k = tot_p = tot_c = tot_f = 0.0
+    for it in t.items:
+        if not it.food:
+            continue
+        fac = it.grams / 100.0
+        k = round(it.food.kcal_per_100g * fac, 1)
+        p = round(it.food.protein_per_100g * fac, 1)
+        c = round(it.food.carbs_per_100g * fac, 1)
+        f = round(it.food.fat_per_100g * fac, 1)
+        tot_g += it.grams
+        tot_k += k
+        tot_p += p
+        tot_c += c
+        tot_f += f
+        items_out.append(
+            MealTemplateItemOut(
+                id=it.id,
+                food_id=it.food_id,
+                food_name=it.food.name,
+                grams=round(it.grams, 1),
+                kcal=k,
+                protein_g=p,
+                carbs_g=c,
+                fat_g=f,
+            )
+        )
+    return MealTemplateOut(
+        id=t.id,
+        name=t.name,
+        notes=t.notes,
+        total_grams=round(tot_g, 1),
+        total_kcal=round(tot_k, 1),
+        total_protein_g=round(tot_p, 1),
+        total_carbs_g=round(tot_c, 1),
+        total_fat_g=round(tot_f, 1),
+        items=items_out,
+    )
+
+
+@app.get("/api/meals", response_model=list[MealTemplateOut])
+def list_meals(db: Session = Depends(get_db)):
+    templates = db.query(MealTemplate).order_by(MealTemplate.name.asc()).all()
+    return [_serialize_template(t) for t in templates]
+
+
+@app.post("/api/meals", response_model=MealTemplateOut, status_code=201)
+def create_meal(payload: MealTemplateCreate, db: Session = Depends(get_db)):
+    tpl = MealTemplate(name=payload.name, notes=payload.notes)
+    for item in payload.items:
+        food = db.get(Food, item.food_id)
+        if not food:
+            raise HTTPException(status_code=404, detail=f"Food {item.food_id} not found")
+        tpl.items.append(MealTemplateItem(food_id=item.food_id, grams=item.grams))
+    db.add(tpl)
+    db.commit()
+    db.refresh(tpl)
+    return _serialize_template(tpl)
+
+
+@app.delete("/api/meals/{meal_id}")
+def delete_meal(meal_id: int, db: Session = Depends(get_db)):
+    tpl = db.get(MealTemplate, meal_id)
+    if not tpl:
+        raise HTTPException(status_code=404, detail="Meal template not found")
+    db.delete(tpl)
+    db.commit()
+    return {"deleted": True}
+
+
+@app.post("/api/meals/{meal_id}/log", response_model=list[FoodLogOut])
+def log_meal_template(meal_id: int, payload: LogMealTemplateRequest, db: Session = Depends(get_db)):
+    tpl = db.get(MealTemplate, meal_id)
+    if not tpl:
+        raise HTTPException(status_code=404, detail="Meal template not found")
+    created: list[FoodLog] = []
+    for it in tpl.items:
+        if not it.food:
+            continue
+        grams = round(it.grams * payload.multiplier, 1)
+        fac = grams / 100.0
+        entry = FoodLog(
+            log_date=payload.log_date,
+            meal_type=payload.meal_type,
+            food_id=it.food.id,
+            food_name=it.food.name,
+            grams=grams,
+            kcal=round(it.food.kcal_per_100g * fac, 1),
+            protein_g=round(it.food.protein_per_100g * fac, 1),
+            carbs_g=round(it.food.carbs_per_100g * fac, 1),
+            fat_g=round(it.food.fat_per_100g * fac, 1),
+            fiber_g=round(it.food.fiber_per_100g * fac, 1),
+            sugar_g=round(it.food.sugar_per_100g * fac, 1),
+            sodium_mg=round(it.food.sodium_mg_per_100g * fac, 1),
+            source="meal_template",
+            notes=f"Meal: {tpl.name}",
+        )
+        it.food.use_count += 1
+        db.add(entry)
+        created.append(entry)
+    db.commit()
+    for c in created:
+        db.refresh(c)
+    return created
+
+
+# ---------- Food Logs ----------
+def _build_log_entry(payload: FoodLogCreate, db: Session) -> FoodLog:
+    food = db.get(Food, payload.food_id) if payload.food_id else None
+    if payload.food_id and not food:
+        raise HTTPException(status_code=404, detail=f"Food {payload.food_id} not found")
+
+    fac = payload.grams / 100.0
+    if food is not None:
+        food.use_count += 1
+        food_name = payload.food_name or food.name
+        kcal = payload.kcal if payload.kcal is not None else round(food.kcal_per_100g * fac, 1)
+        protein = payload.protein_g if payload.protein_g is not None else round(food.protein_per_100g * fac, 1)
+        carbs = payload.carbs_g if payload.carbs_g is not None else round(food.carbs_per_100g * fac, 1)
+        fat = payload.fat_g if payload.fat_g is not None else round(food.fat_per_100g * fac, 1)
+        fiber = payload.fiber_g if payload.fiber_g is not None else round(food.fiber_per_100g * fac, 1)
+        sugar = payload.sugar_g if payload.sugar_g is not None else round(food.sugar_per_100g * fac, 1)
+        sodium = payload.sodium_mg if payload.sodium_mg is not None else round(food.sodium_mg_per_100g * fac, 1)
+        source = payload.source if payload.source != "manual" else "library"
+    else:
+        if not payload.food_name:
+            raise HTTPException(status_code=400, detail="food_name is required when food_id is omitted")
+        food_name = payload.food_name
+        kcal = payload.kcal or 0.0
+        protein = payload.protein_g or 0.0
+        carbs = payload.carbs_g or 0.0
+        fat = payload.fat_g or 0.0
+        fiber = payload.fiber_g or 0.0
+        sugar = payload.sugar_g or 0.0
+        sodium = payload.sodium_mg or 0.0
+        source = payload.source
+
+    return FoodLog(
+        log_date=payload.log_date,
+        meal_type=payload.meal_type,
+        food_id=food.id if food else None,
+        food_name=food_name,
+        grams=round(payload.grams, 1),
+        kcal=round(kcal, 1),
+        protein_g=round(protein, 1),
+        carbs_g=round(carbs, 1),
+        fat_g=round(fat, 1),
+        fiber_g=round(fiber, 1),
+        sugar_g=round(sugar, 1),
+        sodium_mg=round(sodium, 1),
+        source=source,
+        notes=payload.notes,
+    )
+
+
+@app.post("/api/logs", response_model=FoodLogOut, status_code=201)
+def create_log(payload: FoodLogCreate, db: Session = Depends(get_db)):
+    entry = _build_log_entry(payload, db)
+    db.add(entry)
+    db.commit()
+    db.refresh(entry)
+    return entry
+
+
+@app.post("/api/logs/batch", response_model=list[FoodLogOut], status_code=201)
+def create_logs_batch(payload: FoodLogBatchCreate, db: Session = Depends(get_db)):
+    entries = [_build_log_entry(item, db) for item in payload.items]
+    for e in entries:
+        db.add(e)
+    db.commit()
+    for e in entries:
+        db.refresh(e)
+    return entries
+
+
+@app.put("/api/logs/{log_id}", response_model=FoodLogOut)
+def update_log(log_id: int, payload: FoodLogUpdate, db: Session = Depends(get_db)):
+    entry = db.get(FoodLog, log_id)
+    if not entry:
+        raise HTTPException(status_code=404, detail="Log entry not found")
+
+    data = payload.model_dump(exclude_unset=True)
+    # If grams changed and macros were not explicitly provided, scale proportionally
+    if "grams" in data and entry.grams > 0 and not any(
+        k in data for k in ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g", "sodium_mg")
+    ):
+        ratio = data["grams"] / entry.grams
+        entry.kcal = round(entry.kcal * ratio, 1)
+        entry.protein_g = round(entry.protein_g * ratio, 1)
+        entry.carbs_g = round(entry.carbs_g * ratio, 1)
+        entry.fat_g = round(entry.fat_g * ratio, 1)
+        entry.fiber_g = round(entry.fiber_g * ratio, 1)
+        entry.sugar_g = round(entry.sugar_g * ratio, 1)
+        entry.sodium_mg = round(entry.sodium_mg * ratio, 1)
+        entry.grams = round(data["grams"], 1)
+        data.pop("grams")
+
+    for k, v in data.items():
+        setattr(entry, k, v)
+    db.commit()
+    db.refresh(entry)
+    return entry
+
+
+@app.delete("/api/logs/{log_id}")
+def delete_log(log_id: int, db: Session = Depends(get_db)):
+    entry = db.get(FoodLog, log_id)
+    if not entry:
+        raise HTTPException(status_code=404, detail="Log entry not found")
+    db.delete(entry)
+    db.commit()
+    return {"deleted": True}
+
+
+# ---------- Day Summary ----------
+@app.get("/api/day/{log_date}")
+def get_day_summary(log_date: str, db: Session = Depends(get_db)):
+    logs = (
+        db.query(FoodLog)
+        .filter(FoodLog.log_date == log_date)
+        .order_by(FoodLog.created_at.asc())
+        .all()
+    )
+    totals = {
+        "kcal": round(sum(x.kcal for x in logs), 1),
+        "protein_g": round(sum(x.protein_g for x in logs), 1),
+        "carbs_g": round(sum(x.carbs_g for x in logs), 1),
+        "fat_g": round(sum(x.fat_g for x in logs), 1),
+        "fiber_g": round(sum(x.fiber_g for x in logs), 1),
+        "sugar_g": round(sum(x.sugar_g for x in logs), 1),
+        "sodium_mg": round(sum(x.sodium_mg for x in logs), 1),
+    }
+    water_ml = (
+        db.query(func.coalesce(func.sum(WaterLog.amount_ml), 0))
+        .filter(WaterLog.log_date == log_date)
+        .scalar()
+        or 0
+    )
+    weight_row = db.query(WeightLog).filter(WeightLog.log_date == log_date).first()
+    goals = db.get(GoalSettings, 1)
+    if goals is None:
+        goals = GoalSettings(id=1)
+        db.add(goals)
+        db.commit()
+        db.refresh(goals)
+
+    quick_foods = (
+        db.query(Food)
+        .order_by(Food.is_favorite.desc(), Food.use_count.desc(), Food.name.asc())
+        .limit(8)
+        .all()
+    )
+
+    return {
+        "log_date": log_date,
+        "logs": [FoodLogOut.model_validate(x).model_dump() for x in logs],
+        "totals": totals,
+        "water_ml": max(0, int(water_ml)),
+        "weight_kg": weight_row.weight_kg if weight_row else None,
+        "goals": GoalSettingsSchema.model_validate(goals).model_dump(),
+        "quick_foods": [FoodOut.model_validate(f).model_dump() for f in quick_foods],
+    }
+
+
+# ---------- Water ----------
+@app.post("/api/water")
+def add_water(payload: WaterLogCreate, db: Session = Depends(get_db)):
+    db.add(WaterLog(log_date=payload.log_date, amount_ml=payload.amount_ml))
+    db.commit()
+    total = (
+        db.query(func.coalesce(func.sum(WaterLog.amount_ml), 0))
+        .filter(WaterLog.log_date == payload.log_date)
+        .scalar()
+        or 0
+    )
+    return {"log_date": payload.log_date, "water_ml": max(0, int(total))}
+
+
+# ---------- Weight ----------
+@app.get("/api/weights", response_model=list[WeightLogOut])
+def list_weights(limit: int = Query(default=90, ge=1, le=730), db: Session = Depends(get_db)):
+    return (
+        db.query(WeightLog)
+        .order_by(WeightLog.log_date.desc())
+        .limit(limit)
+        .all()
+    )
+
+
+@app.post("/api/weights", response_model=WeightLogOut)
+def upsert_weight(payload: WeightLogUpsert, db: Session = Depends(get_db)):
+    row = db.query(WeightLog).filter(WeightLog.log_date == payload.log_date).first()
+    if row is None:
+        row = WeightLog(log_date=payload.log_date, weight_kg=round(payload.weight_kg, 2), notes=payload.notes)
+        db.add(row)
+    else:
+        row.weight_kg = round(payload.weight_kg, 2)
+        row.notes = payload.notes
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@app.delete("/api/weights/{log_date}")
+def delete_weight(log_date: str, db: Session = Depends(get_db)):
+    row = db.query(WeightLog).filter(WeightLog.log_date == log_date).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Weight entry not found")
+    db.delete(row)
+    db.commit()
+    return {"deleted": True}
+
+
+# ---------- Goals ----------
+@app.get("/api/goals", response_model=GoalSettingsSchema)
+def get_goals(db: Session = Depends(get_db)):
+    goals = db.get(GoalSettings, 1)
+    if goals is None:
+        goals = GoalSettings(id=1)
+        db.add(goals)
+        db.commit()
+        db.refresh(goals)
+    return goals
+
+
+@app.put("/api/goals", response_model=GoalSettingsSchema)
+def update_goals(payload: GoalSettingsSchema, db: Session = Depends(get_db)):
+    goals = db.get(GoalSettings, 1)
+    if goals is None:
+        goals = GoalSettings(id=1)
+        db.add(goals)
+    for k, v in payload.model_dump().items():
+        setattr(goals, k, v)
+    db.commit()
+    db.refresh(goals)
+    return goals
+
+
+# ---------- Analytics & Curves ----------
+@app.get("/api/analytics")
+def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Depends(get_db)):
+    today = date.today()
+    start_date = today - timedelta(days=days - 1)
+    # Fetch extra 6 days before start_date so 7-day rolling averages are accurate from day 1
+    query_start = (start_date - timedelta(days=6)).isoformat()
+    end_str = today.isoformat()
+
+    log_rows = (
+        db.query(
+            FoodLog.log_date,
+            func.sum(FoodLog.kcal).label("kcal"),
+            func.sum(FoodLog.protein_g).label("protein_g"),
+            func.sum(FoodLog.carbs_g).label("carbs_g"),
+            func.sum(FoodLog.fat_g).label("fat_g"),
+            func.sum(FoodLog.fiber_g).label("fiber_g"),
+        )
+        .filter(FoodLog.log_date >= query_start, FoodLog.log_date <= end_str)
+        .group_by(FoodLog.log_date)
+        .all()
+    )
+    nutrition_by_day: dict[str, dict[str, float]] = {
+        r.log_date: {
+            "kcal": round(float(r.kcal or 0), 1),
+            "protein_g": round(float(r.protein_g or 0), 1),
+            "carbs_g": round(float(r.carbs_g or 0), 1),
+            "fat_g": round(float(r.fat_g or 0), 1),
+            "fiber_g": round(float(r.fiber_g or 0), 1),
+        }
+        for r in log_rows
+    }
+
+    weight_rows = (
+        db.query(WeightLog)
+        .filter(WeightLog.log_date >= query_start, WeightLog.log_date <= end_str)
+        .order_by(WeightLog.log_date.asc())
+        .all()
+    )
+    weight_by_day = {w.log_date: float(w.weight_kg) for w in weight_rows}
+
+    all_dates = [start_date - timedelta(days=6) + timedelta(days=i) for i in range(days + 6)]
+    daily_series: list[dict[str, Any]] = []
+
+    for idx, d in enumerate(all_dates):
+        if d < start_date:
+            continue
+        ds = d.isoformat()
+        window_dates = [all_dates[j].isoformat() for j in range(max(0, idx - 6), idx + 1)]
+
+        # 7-day rolling averages over logged days in the window
+        kcal_vals = [nutrition_by_day[wd]["kcal"] for wd in window_dates if wd in nutrition_by_day]
+        prot_vals = [nutrition_by_day[wd]["protein_g"] for wd in window_dates if wd in nutrition_by_day]
+        w_vals = [weight_by_day[wd] for wd in window_dates if wd in weight_by_day]
+
+        day_nutr = nutrition_by_day.get(ds)
+        daily_series.append(
+            {
+                "date": ds,
+                "kcal": day_nutr["kcal"] if day_nutr else None,
+                "protein_g": day_nutr["protein_g"] if day_nutr else None,
+                "carbs_g": day_nutr["carbs_g"] if day_nutr else None,
+                "fat_g": day_nutr["fat_g"] if day_nutr else None,
+                "fiber_g": day_nutr["fiber_g"] if day_nutr else None,
+                "kcal_7d_avg": round(sum(kcal_vals) / len(kcal_vals), 1) if kcal_vals else None,
+                "protein_7d_avg": round(sum(prot_vals) / len(prot_vals), 1) if prot_vals else None,
+                "weight_kg": weight_by_day.get(ds),
+                "weight_7d_avg": round(sum(w_vals) / len(w_vals), 2) if w_vals else None,
+            }
+        )
+
+    # ISO weekly averages (Mon-Sun)
+    weeks: dict[str, dict[str, list[float]]] = {}
+    for row in daily_series:
+        d_obj = date.fromisoformat(row["date"])
+        iso_y, iso_w, _ = d_obj.isocalendar()
+        wk = f"{iso_y}-W{iso_w:02d}"
+        bucket = weeks.setdefault(wk, {"kcal": [], "protein": [], "carbs": [], "fat": [], "weight": []})
+        if row["kcal"] is not None:
+            bucket["kcal"].append(row["kcal"])
+            bucket["protein"].append(row["protein_g"])
+            bucket["carbs"].append(row["carbs_g"])
+            bucket["fat"].append(row["fat_g"])
+        if row["weight_kg"] is not None:
+            bucket["weight"].append(row["weight_kg"])
+
+    weekly_averages = []
+    for wk, b in weeks.items():
+        weekly_averages.append(
+            {
+                "week": wk,
+                "days_logged": len(b["kcal"]),
+                "avg_kcal": round(sum(b["kcal"]) / len(b["kcal"]), 0) if b["kcal"] else None,
+                "avg_protein_g": round(sum(b["protein"]) / len(b["protein"]), 1) if b["protein"] else None,
+                "avg_carbs_g": round(sum(b["carbs"]) / len(b["carbs"]), 1) if b["carbs"] else None,
+                "avg_fat_g": round(sum(b["fat"]) / len(b["fat"]), 1) if b["fat"] else None,
+                "avg_weight_kg": round(sum(b["weight"]) / len(b["weight"]), 2) if b["weight"] else None,
+            }
+        )
+
+    goals = db.get(GoalSettings, 1)
+    recent_7_kcal = [r["kcal"] for r in daily_series[-7:] if r["kcal"] is not None]
+    recent_7_prot = [r["protein_g"] for r in daily_series[-7:] if r["protein_g"] is not None]
+    recent_7_weight = [r["weight_kg"] for r in daily_series[-7:] if r["weight_kg"] is not None]
+    prev_7_weight = [r["weight_kg"] for r in daily_series[-14:-7] if r["weight_kg"] is not None]
+
+    weight_delta = None
+    if recent_7_weight and prev_7_weight:
+        weight_delta = round(
+            (sum(recent_7_weight) / len(recent_7_weight)) - (sum(prev_7_weight) / len(prev_7_weight)), 2
+        )
+
+    return {
+        "days": days,
+        "daily": daily_series,
+        "weekly": weekly_averages,
+        "summary": {
+            "avg_7d_kcal": round(sum(recent_7_kcal) / len(recent_7_kcal), 0) if recent_7_kcal else None,
+            "avg_7d_protein_g": round(sum(recent_7_prot) / len(recent_7_prot), 1) if recent_7_prot else None,
+            "avg_7d_weight_kg": round(sum(recent_7_weight) / len(recent_7_weight), 2) if recent_7_weight else None,
+            "weight_delta_7d_kg": weight_delta,
+        },
+        "goals": GoalSettingsSchema.model_validate(goals).model_dump() if goals else None,
+    }
+
+
+# ---------- Gemini AI Parse ----------
+@app.post("/api/parse-food", response_model=ParseFoodResponse)
+def api_parse_food(payload: ParseFoodRequest, db: Session = Depends(get_db)):
+    try:
+        return parse_food_input(db, payload.text, default_meal_type=payload.default_meal_type)
+    except Exception as exc:
+        LOG.exception("Gemini parse failed")
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+# ---------- Static Frontend (PWA) ----------
+STATIC_DIR = BASE_DIR / "static"
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/")
+def serve_index():
+    return FileResponse(str(STATIC_DIR / "index.html"))
+
+
+@app.get("/manifest.json")
+def serve_manifest():
+    return FileResponse(str(STATIC_DIR / "manifest.json"))
+
+
+@app.get("/sw.js")
+def serve_sw():
+    return FileResponse(str(STATIC_DIR / "sw.js"), media_type="application/javascript")

@@ -1,0 +1,193 @@
+from __future__ import annotations
+
+from datetime import date, timedelta
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.main import app
+from app.seed import ensure_defaults
+
+
+@pytest.fixture()
+def client():
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSession = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base.metadata.create_all(bind=engine)
+    db = TestingSession()
+    ensure_defaults(db)
+    db.close()
+
+    def override_get_db():
+        s = TestingSession()
+        try:
+            yield s
+        finally:
+            s.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+def test_health_and_starter_foods(client: TestClient):
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert r.json()["status"] == "ok"
+
+    foods = client.get("/api/foods").json()
+    assert len(foods) >= 8
+    assert any("Skyr" in f["name"] for f in foods)
+
+
+def test_food_crud_and_logging_scaling(client: TestClient):
+    created = client.post(
+        "/api/foods",
+        json={
+            "name": "Test Magerquark",
+            "brand": "Aldi",
+            "aliases": "my quark",
+            "default_serving_g": 250,
+            "default_serving_label": "250 g",
+            "kcal_per_100g": 68,
+            "protein_per_100g": 12,
+            "carbs_per_100g": 4,
+            "fat_per_100g": 0.3,
+            "fiber_per_100g": 0,
+            "sugar_per_100g": 4,
+            "sodium_mg_per_100g": 40,
+            "is_favorite": True,
+        },
+    )
+    assert created.status_code == 201
+    fid = created.json()["id"]
+
+    today = date.today().isoformat()
+    log = client.post(
+        "/api/logs",
+        json={"log_date": today, "meal_type": "breakfast", "food_id": fid, "grams": 250},
+    )
+    assert log.status_code == 201
+    log_data = log.json()
+    assert log_data["kcal"] == 170.0
+    assert log_data["protein_g"] == 30.0
+    assert log_data["source"] == "library"
+
+    # Edit grams to 500g -> macros should double automatically
+    upd = client.put(f"/api/logs/{log_data['id']}", json={"grams": 500})
+    assert upd.status_code == 200
+    assert upd.json()["kcal"] == 340.0
+    assert upd.json()["protein_g"] == 60.0
+
+    # Water + Day summary
+    w = client.post("/api/water", json={"log_date": today, "amount_ml": 500})
+    assert w.status_code == 200
+    assert w.json()["water_ml"] == 500
+
+    day = client.get(f"/api/day/{today}").json()
+    assert day["totals"]["kcal"] == 340.0
+    assert day["water_ml"] == 500
+
+
+def test_meal_template_and_analytics(client: TestClient):
+    foods = client.get("/api/foods").json()
+    f1, f2 = foods[0], foods[1]
+
+    meal = client.post(
+        "/api/meals",
+        json={
+            "name": "Morning Bowl",
+            "items": [
+                {"food_id": f1["id"], "grams": 200},
+                {"food_id": f2["id"], "grams": 50},
+            ],
+        },
+    )
+    assert meal.status_code == 201
+    mid = meal.json()["id"]
+
+    today = date.today()
+    for offset in range(3):
+        d = (today - timedelta(days=offset)).isoformat()
+        res = client.post(f"/api/meals/{mid}/log", json={"log_date": d, "meal_type": "breakfast"})
+        assert res.status_code == 200
+        w_res = client.post("/api/weights", json={"log_date": d, "weight_kg": 80.0 - offset * 0.2})
+        assert w_res.status_code == 200
+
+    analytics = client.get("/api/analytics?days=14").json()
+    assert len(analytics["daily"]) == 14
+    assert analytics["summary"]["avg_7d_kcal"] > 0
+    assert analytics["summary"]["avg_7d_weight_kg"] is not None
+
+
+def test_gemini_parser_uses_exact_library_macros(client: TestClient):
+    foods = client.get("/api/foods").json()
+    skyr = next(f for f in foods if "Skyr" in f["name"])
+
+    fake_gemini_payload = {
+        "items": [
+            {
+                "food_id": skyr["id"],
+                "food_name": "Skyr",
+                "grams": 200,
+                "meal_type": "breakfast",
+                # Deliberately wrong per-100g from AI to verify server overrides with exact DB values
+                "kcal_per_100g": 999,
+                "protein_per_100g": 99,
+                "carbs_per_100g": 99,
+                "fat_per_100g": 99,
+                "confidence": "high",
+                "notes": "matched skyr",
+            },
+            {
+                "food_id": None,
+                "food_name": "Brezel",
+                "grams": 85,
+                "meal_type": "breakfast",
+                "kcal_per_100g": 270,
+                "protein_per_100g": 9.0,
+                "carbs_per_100g": 52.0,
+                "fat_per_100g": 2.5,
+                "fiber_per_100g": 3.0,
+                "sugar_per_100g": 2.0,
+                "sodium_mg_per_100g": 700.0,
+                "confidence": "medium",
+                "notes": "1 Laugenbrezel",
+            },
+        ],
+        "water_ml": 500,
+        "reply": "Parsed Skyr and a pretzel plus 500 ml water.",
+    }
+
+    with patch("app.gemini_service.settings.GEMINI_API_KEY", "test-key"), patch(
+        "app.gemini_service.generate_json_with_fallback",
+        return_value=(fake_gemini_payload, "gemini-2.5-flash-lite"),
+    ):
+        res = client.post(
+            "/api/parse-food",
+            json={"text": "200g Skyr, eine Brezel und 500ml Wasser", "default_meal_type": "breakfast"},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["water_ml"] == 500
+        assert body["model_used"] == "gemini-2.5-flash-lite"
+        assert len(body["items"]) == 2
+
+        item_skyr = body["items"][0]
+        assert item_skyr["source"] == "ai_matched"
+        assert item_skyr["kcal"] == round(skyr["kcal_per_100g"] * 2.0, 1)
+        assert item_skyr["protein_g"] == round(skyr["protein_per_100g"] * 2.0, 1)
+
+        item_brezel = body["items"][1]
+        assert item_brezel["source"] == "ai_estimate"
+        assert item_brezel["kcal"] == round(270 * 0.85, 1)

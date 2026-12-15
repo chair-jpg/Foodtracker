@@ -448,7 +448,7 @@ def get_day_summary(log_date: str, db: Session = Depends(get_db)):
     logs = (
         db.query(FoodLog)
         .filter(FoodLog.log_date == log_date)
-        .order_by(FoodLog.created_at.asc())
+        .order_by(FoodLog.created_at.desc(), FoodLog.id.desc())
         .all()
     )
     totals = {

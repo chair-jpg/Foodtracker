@@ -32,6 +32,23 @@ function shiftDate(iso, deltaDays) {
   return toISODate(new Date(y, m - 1, d + deltaDays));
 }
 
+function formatDateNice(iso) {
+  const today = toISODate(new Date());
+  const yesterday = shiftDate(today, -1);
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const short = dt.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  if (iso === today) return `Today · ${short}`;
+  if (iso === yesterday) return `Yesterday · ${short}`;
+  const weekday = dt.toLocaleDateString("en-GB", { weekday: "short" });
+  return `${weekday}, ${short}`;
+}
+
+function syncDateDisplay() {
+  const el = document.getElementById("date-display");
+  if (el) el.textContent = formatDateNice(state.date);
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -81,6 +98,7 @@ async function init() {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
   document.getElementById("date-picker").value = state.date;
+  syncDateDisplay();
   syncThemeIcons();
   bindEvents();
 
@@ -142,6 +160,7 @@ function bindEvents() {
   const syncTodayBtn = () => {
     const isToday = state.date === toISODate(new Date());
     document.getElementById("today-jump-btn").classList.toggle("hidden", isToday);
+    syncDateDisplay();
   };
   picker.addEventListener("change", () => {
     if (picker.value) {
@@ -444,7 +463,7 @@ function renderDay(data) {
         const idsJson = JSON.stringify(entry.items.map((x) => x.id));
         const isFresh = entry.items.some((x) => state.recentAddedIds.has(x.id));
         return `
-          <div class="log-row px-4 py-3.5 ${isFresh ? "row-enter" : ""}" onclick="toggleLogExpand('${entry.key}')">
+          <div data-row-key="${entry.key}" class="log-row px-4 py-3.5 ${isFresh ? "row-enter" : ""}" onclick="toggleLogExpand('${entry.key}')">
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
@@ -479,7 +498,7 @@ function renderDay(data) {
                       )
                       .join("")}
                     <div class="flex justify-end pt-2">
-                      <button onclick='deleteLogGroup(${idsJson})' class="btn-soft row-action-btn !text-rose-600 hover:!bg-rose-50">Delete meal</button>
+                      <button onclick='deleteLogGroup(${idsJson}, "${entry.key}")' class="btn-soft row-action-btn !text-rose-600 hover:!bg-rose-50">Delete meal</button>
                     </div>
                   </div>`
                 : ""
@@ -492,7 +511,7 @@ function renderDay(data) {
       const gramsText = item.grams > 0 ? `${item.grams} g` : "";
       const isFresh = state.recentAddedIds.has(item.id);
       return `
-        <div class="log-row px-4 py-3.5 ${isFresh ? "row-enter" : ""}" onclick="toggleLogExpand(${item.id})">
+        <div data-row-key="log-${item.id}" class="log-row px-4 py-3.5 ${isFresh ? "row-enter" : ""}" onclick="toggleLogExpand(${item.id})">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(item.food_name)}</div>
@@ -526,7 +545,7 @@ function renderDay(data) {
   if (hasWeight) {
     const wExpanded = state.expandedLogId === "weight";
     weightRowHtml = `
-      <div class="weight-row px-4 py-3.5 ${hasLogs ? "border-t-2 border-emerald-100/90" : ""}" onclick="toggleLogExpand('weight')">
+      <div data-row-key="weight" class="weight-row px-4 py-3.5 ${hasLogs ? "border-t-2 border-emerald-100/90" : ""}" onclick="toggleLogExpand('weight')">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <svg class="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 10a4 4 0 0 1 8 0"/><path d="M12 10l2-2"/></svg>
@@ -631,14 +650,27 @@ window.editDayWeight = function (currentVal = "") {
   });
 };
 
-window.deleteDayWeight = async function () {
-  // Optimistic 0ms delete
-  const prev = state.dayData ? state.dayData.weight_kg : null;
-  if (state.dayData) {
-    state.dayData.weight_kg = null;
-    state.expandedLogId = null;
-    renderDay(state.dayData);
+function animateRowExit(rowKey, onDone) {
+  const el = document.querySelector(`[data-row-key="${rowKey}"]`);
+  if (el) {
+    el.style.maxHeight = `${el.offsetHeight}px`;
+    void el.offsetHeight;
+    el.classList.add("row-deleting");
+    setTimeout(onDone, 210);
+  } else {
+    onDone();
   }
+}
+
+window.deleteDayWeight = async function () {
+  const prev = state.dayData ? state.dayData.weight_kg : null;
+  animateRowExit("weight", () => {
+    if (state.dayData) {
+      state.dayData.weight_kg = null;
+      state.expandedLogId = null;
+      renderDay(state.dayData);
+    }
+  });
   try {
     await api(`/api/weights/${state.date}`, { method: "DELETE" });
   } catch (err) {
@@ -703,13 +735,14 @@ window.editLogGrams = function (logId, currentGrams) {
 };
 
 window.deleteLog = async function (logId) {
-  // Optimistic 0ms delete
-  if (state.dayData) {
-    state.dayData.logs = state.dayData.logs.filter((x) => x.id !== logId);
-    recomputeDayTotals(state.dayData);
-    state.expandedLogId = null;
-    renderDay(state.dayData);
-  }
+  animateRowExit(`log-${logId}`, () => {
+    if (state.dayData) {
+      state.dayData.logs = state.dayData.logs.filter((x) => x.id !== logId);
+      recomputeDayTotals(state.dayData);
+      state.expandedLogId = null;
+      renderDay(state.dayData);
+    }
+  });
   try {
     await api(`/api/logs/${logId}`, { method: "DELETE" });
   } catch (err) {
@@ -718,15 +751,18 @@ window.deleteLog = async function (logId) {
   }
 };
 
-window.deleteLogGroup = async function (ids) {
-  // Optimistic 0ms delete
+window.deleteLogGroup = async function (ids, rowKey = null) {
   const idSet = new Set(ids);
-  if (state.dayData) {
-    state.dayData.logs = state.dayData.logs.filter((x) => !idSet.has(x.id));
-    recomputeDayTotals(state.dayData);
-    state.expandedLogId = null;
-    renderDay(state.dayData);
-  }
+  const finish = () => {
+    if (state.dayData) {
+      state.dayData.logs = state.dayData.logs.filter((x) => !idSet.has(x.id));
+      recomputeDayTotals(state.dayData);
+      state.expandedLogId = null;
+      renderDay(state.dayData);
+    }
+  };
+  if (rowKey) animateRowExit(rowKey, finish);
+  else finish();
   try {
     await Promise.all(ids.map((id) => api(`/api/logs/${id}`, { method: "DELETE" })));
   } catch (err) {
@@ -821,9 +857,9 @@ async function toggleVoiceRecording() {
       label.classList.remove("hidden");
       label.textContent = "…";
       btn.disabled = true;
+      document.getElementById("composer-progress").classList.remove("hidden");
+      document.getElementById("transcribing-overlay").classList.remove("hidden");
       chatInput.classList.add("transcribing-shimmer");
-      const origPlaceholder = chatInput.placeholder;
-      if (!chatInput.value.trim()) chatInput.placeholder = "Transcribing…";
 
       try {
         const finalMime = _mediaRecorder.mimeType || mimeType || "audio/mp4";
@@ -858,8 +894,9 @@ async function toggleVoiceRecording() {
         btn.disabled = false;
         label.textContent = "";
         label.classList.add("hidden");
+        document.getElementById("composer-progress").classList.add("hidden");
+        document.getElementById("transcribing-overlay").classList.add("hidden");
         chatInput.classList.remove("transcribing-shimmer");
-        chatInput.placeholder = origPlaceholder;
       }
     };
 
@@ -898,8 +935,16 @@ async function handleParseFood() {
 
   const btn = document.getElementById("parse-btn");
   const btnText = document.getElementById("parse-btn-text");
+  const spinner = document.getElementById("parse-spinner");
+  const progress = document.getElementById("composer-progress");
+  const skeleton = document.getElementById("parse-skeleton");
+
   btn.disabled = true;
-  btnText.textContent = "Adding…";
+  btnText.textContent = "Analyzing…";
+  spinner.classList.remove("hidden");
+  progress.classList.remove("hidden");
+  document.getElementById("parsed-preview").classList.add("hidden");
+  skeleton.classList.remove("hidden");
 
   try {
     const res = await api("/api/parse-food", {
@@ -907,12 +952,16 @@ async function handleParseFood() {
       body: JSON.stringify({ text, default_meal_type: "snack", log_date: state.date }),
     });
     state.parsedDraft = res;
+    skeleton.classList.add("hidden");
     renderParsedDraft();
   } catch (err) {
+    skeleton.classList.add("hidden");
     showToast(err.message, true);
   } finally {
     btn.disabled = false;
     btnText.textContent = "Add";
+    spinner.classList.add("hidden");
+    progress.classList.add("hidden");
   }
 }
 

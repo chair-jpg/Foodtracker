@@ -225,7 +225,27 @@ button {
 .btn-soft:active,
 .pill-quick:active,
 .tab-pill:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
+}
+
+.voice-recording {
+  background: #e11d48 !important;
+  color: #ffffff !important;
+  border-color: #f43f5e !important;
+  animation: rec-pulse 1.3s infinite;
+}
+
+@keyframes rec-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45); }
+  50% { box-shadow: 0 0 0 10px rgba(225, 29, 72, 0); }
+}
+
+.row-action-btn {
+  min-height: 40px;
+  padding: 0.55rem 1.15rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border-radius: 0.85rem;
 }
 
 .btn-primary:disabled,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import logging
 from typing import Any
@@ -79,15 +80,23 @@ def parse_food_input(
     db: Session,
     text: str,
     default_meal_type: str = "snack",
+    *,
+    audio_bytes: bytes | None = None,
+    audio_mime_type: str = "audio/webm",
 ) -> ParseFoodResponse:
     api_key = settings.GEMINI_API_KEY
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured. Add it to your .env file.")
 
     library_context, food_map = _build_library_context(db)
+    user_input_block = (
+        "USER INPUT: Listen carefully to the attached voice recording (may be German, Austrian German, English, or mixed) and parse everything they ate, drank, or weighed."
+        if audio_bytes
+        else f"USER INPUT:\n{text}"
+    )
     prompt = f"""You are a precise European/German nutrition logging assistant.
-The user will dictate or type what they ate/drank (in English, German, or mixed).
-Parse every food item and any plain water intake into structured JSON.
+The user will dictate or type what they ate/drank (in English, German, Austrian German, or mixed).
+Parse every food item, plain water intake, and body weight into structured JSON.
 
 RULES:
 1. Use European/German metric units ONLY (grams `g`, milliliters `ml`, `kcal`, sodium in `mg`).
@@ -102,8 +111,7 @@ RULES:
 
 {library_context}
 
-USER INPUT:
-{text}
+{user_input_block}
 
 Return ONLY valid JSON matching this exact structure:
 {{
@@ -129,11 +137,18 @@ Return ONLY valid JSON matching this exact structure:
   "reply": "Short friendly 1-sentence confirmation summary"
 }}"""
 
+    contents: str | list[Any] = prompt
+    if audio_bytes:
+        from google.genai import types
+        clean_mime = (audio_mime_type or "audio/webm").split(";")[0].strip()
+        contents = [prompt, types.Part.from_bytes(data=audio_bytes, mime_type=clean_mime)]
+
     cached = _get_cached_model(db)
     data, model_used = generate_json_with_fallback(
-        prompt,
+        contents,
         api_key=api_key,
         preferred_cached=cached,
+        require_audio=bool(audio_bytes),
     )
     _set_cached_model(db, model_used)
 

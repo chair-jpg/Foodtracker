@@ -178,8 +178,9 @@ function bindEvents() {
     btn.textContent = hidden ? "More details ▾" : "Less details ▴";
   });
 
-  // AI Add / Parse
+  // AI Add / Parse + Native Gemini Voice Recording
   document.getElementById("parse-btn").addEventListener("click", handleParseFood);
+  document.getElementById("voice-rec-btn").addEventListener("click", toggleVoiceRecording);
   document.getElementById("chat-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) handleParseFood();
   });
@@ -391,20 +392,20 @@ function renderDay(data) {
                     ${entry.items
                       .map(
                         (sub) => `
-                      <div class="flex items-center justify-between gap-2 pl-2 border-l-2 border-slate-200 text-xs">
+                      <div class="flex items-center justify-between gap-2 pl-2.5 py-1 border-l-2 border-slate-200 text-xs">
                         <div class="min-w-0">
                           <span class="font-semibold text-slate-800">${escapeHtml(sub.food_name)}</span>
                           <span class="text-slate-400 ml-1">${sub.grams} g · ${Math.round(sub.kcal)} kcal · ${Math.round(sub.protein_g)}g P</span>
                         </div>
-                        <div class="flex items-center gap-1 shrink-0">
-                          <button onclick="editLogGrams(${sub.id}, ${sub.grams})" class="btn-soft !py-0.5 !px-2 text-[11px]">Edit g</button>
-                          <button onclick="deleteLog(${sub.id})" class="btn-soft !py-0.5 !px-2 text-[11px] !text-rose-600 hover:!bg-rose-50">✕</button>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <button onclick="editLogGrams(${sub.id}, ${sub.grams})" class="btn-soft !py-2 !px-3.5 text-xs">Edit</button>
+                          <button onclick="deleteLog(${sub.id})" class="btn-soft !py-2 !px-3 text-xs !text-rose-600 hover:!bg-rose-50">✕</button>
                         </div>
                       </div>`
                       )
                       .join("")}
-                    <div class="flex justify-end pt-1">
-                      <button onclick='deleteLogGroup(${idsJson})' class="btn-soft !py-1 !px-3 text-xs !text-rose-600 hover:!bg-rose-50">Delete meal</button>
+                    <div class="flex justify-end pt-2">
+                      <button onclick='deleteLogGroup(${idsJson})' class="btn-soft row-action-btn !text-rose-600 hover:!bg-rose-50">Delete meal</button>
                     </div>
                   </div>`
                 : ""
@@ -429,15 +430,15 @@ function renderDay(data) {
           </div>
           ${
             expanded
-              ? `<div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
+              ? `<div class="mt-3 pt-3 border-t border-slate-100 space-y-3 text-xs text-slate-500" onclick="event.stopPropagation()">
                   <div class="font-medium">C ${item.carbs_g}g · F ${item.fat_g}g · Fiber ${item.fiber_g}g · Sugar ${item.sugar_g}g · Na ${Math.round(item.sodium_mg)}mg</div>
-                  <div class="flex items-center gap-1.5">
+                  <div class="grid grid-cols-2 gap-2.5">
                     ${
                       item.grams > 0
-                        ? `<button onclick="editLogGrams(${item.id}, ${item.grams})" class="btn-soft !py-1 !px-3 text-xs">Edit g</button>`
-                        : ""
+                        ? `<button onclick="editLogGrams(${item.id}, ${item.grams})" class="btn-soft row-action-btn w-full">Edit</button>`
+                        : `<div></div>`
                     }
-                    <button onclick="deleteLog(${item.id})" class="btn-soft !py-1 !px-3 text-xs !text-rose-600 hover:!bg-rose-50">Delete</button>
+                    <button onclick="deleteLog(${item.id})" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>
                   </div>
                 </div>`
               : ""
@@ -460,9 +461,9 @@ function renderDay(data) {
         </div>
         ${
           wExpanded
-            ? `<div class="mt-3 pt-2.5 border-t border-emerald-100 flex items-center justify-end gap-1.5" onclick="event.stopPropagation()">
-                <button onclick="editDayWeight('${data.weight_kg}')" class="btn-soft !bg-white !py-1 !px-3 text-xs">Edit kg</button>
-                <button onclick="deleteDayWeight()" class="btn-soft !bg-white !py-1 !px-3 text-xs !text-rose-600 hover:!bg-rose-50">Delete</button>
+            ? `<div class="mt-3 pt-3 border-t border-emerald-100 grid grid-cols-2 gap-2.5" onclick="event.stopPropagation()">
+                <button onclick="editDayWeight('${data.weight_kg}')" class="btn-soft row-action-btn w-full !bg-white">Edit</button>
+                <button onclick="deleteDayWeight()" class="btn-soft row-action-btn w-full !bg-white !text-rose-600 hover:!bg-rose-50">Delete</button>
               </div>`
             : ""
         }
@@ -508,6 +509,19 @@ async function submitNumberEdit(e) {
   if (cb) await cb(val);
 }
 
+function recomputeDayTotals(dayData) {
+  const logs = dayData.logs || [];
+  dayData.totals = {
+    kcal: Math.round(logs.reduce((s, x) => s + x.kcal, 0) * 10) / 10,
+    protein_g: Math.round(logs.reduce((s, x) => s + x.protein_g, 0) * 10) / 10,
+    carbs_g: Math.round(logs.reduce((s, x) => s + x.carbs_g, 0) * 10) / 10,
+    fat_g: Math.round(logs.reduce((s, x) => s + x.fat_g, 0) * 10) / 10,
+    fiber_g: Math.round(logs.reduce((s, x) => s + x.fiber_g, 0) * 10) / 10,
+    sugar_g: Math.round(logs.reduce((s, x) => s + x.sugar_g, 0) * 10) / 10,
+    sodium_mg: Math.round(logs.reduce((s, x) => s + x.sodium_mg, 0) * 10) / 10,
+  };
+}
+
 window.editDayWeight = function (currentVal = "") {
   openNumberEditModal({
     title: "Body Weight",
@@ -517,15 +531,24 @@ window.editDayWeight = function (currentVal = "") {
     min: "25",
     onSave: async (w) => {
       if (w <= 20 || w >= 350) return showToast("Enter a valid weight in kg", true);
+      // Optimistic 0ms update
+      const prev = state.dayData ? state.dayData.weight_kg : null;
+      if (state.dayData) {
+        state.dayData.weight_kg = w;
+        state.expandedLogId = null;
+        renderDay(state.dayData);
+      }
+      showToast(`${w.toFixed(2)} kg saved`);
       try {
         await api("/api/weights", {
           method: "POST",
           body: JSON.stringify({ log_date: state.date, weight_kg: w }),
         });
-        state.expandedLogId = null;
-        await loadDay();
-        showToast(`${w.toFixed(2)} kg saved`);
       } catch (err) {
+        if (state.dayData) {
+          state.dayData.weight_kg = prev;
+          renderDay(state.dayData);
+        }
         showToast(err.message, true);
       }
     },
@@ -533,24 +556,37 @@ window.editDayWeight = function (currentVal = "") {
 };
 
 window.deleteDayWeight = async function () {
+  // Optimistic 0ms delete
+  const prev = state.dayData ? state.dayData.weight_kg : null;
+  if (state.dayData) {
+    state.dayData.weight_kg = null;
+    state.expandedLogId = null;
+    renderDay(state.dayData);
+  }
   try {
     await api(`/api/weights/${state.date}`, { method: "DELETE" });
-    state.expandedLogId = null;
-    await loadDay();
-    showToast("Weight removed");
   } catch (err) {
+    if (state.dayData) {
+      state.dayData.weight_kg = prev;
+      renderDay(state.dayData);
+    }
     showToast(err.message, true);
   }
 };
 
 window.addWater = async function (ml) {
+  // Optimistic 0ms ring update
+  if (state.dayData) {
+    state.dayData.water_ml = Math.max(0, (state.dayData.water_ml || 0) + ml);
+    renderDay(state.dayData);
+  }
   try {
     await api("/api/water", {
       method: "POST",
       body: JSON.stringify({ log_date: state.date, amount_ml: ml }),
     });
-    await loadDay();
   } catch (err) {
+    await loadDay();
     showToast(err.message, true);
   }
 };
@@ -563,10 +599,27 @@ window.editLogGrams = function (logId, currentGrams) {
     step: "1",
     min: "1",
     onSave: async (grams) => {
+      // Optimistic 0ms scale + ring update
+      if (state.dayData) {
+        const item = state.dayData.logs.find((x) => x.id === logId);
+        if (item && item.grams > 0) {
+          const ratio = grams / item.grams;
+          item.grams = Math.round(grams * 10) / 10;
+          item.kcal = Math.round(item.kcal * ratio * 10) / 10;
+          item.protein_g = Math.round(item.protein_g * ratio * 10) / 10;
+          item.carbs_g = Math.round(item.carbs_g * ratio * 10) / 10;
+          item.fat_g = Math.round(item.fat_g * ratio * 10) / 10;
+          item.fiber_g = Math.round(item.fiber_g * ratio * 10) / 10;
+          item.sugar_g = Math.round(item.sugar_g * ratio * 10) / 10;
+          item.sodium_mg = Math.round(item.sodium_mg * ratio * 10) / 10;
+          recomputeDayTotals(state.dayData);
+          renderDay(state.dayData);
+        }
+      }
       try {
         await api(`/api/logs/${logId}`, { method: "PUT", body: JSON.stringify({ grams }) });
-        await loadDay();
       } catch (err) {
+        await loadDay();
         showToast(err.message, true);
       }
     },
@@ -574,26 +627,124 @@ window.editLogGrams = function (logId, currentGrams) {
 };
 
 window.deleteLog = async function (logId) {
+  // Optimistic 0ms delete
+  if (state.dayData) {
+    state.dayData.logs = state.dayData.logs.filter((x) => x.id !== logId);
+    recomputeDayTotals(state.dayData);
+    state.expandedLogId = null;
+    renderDay(state.dayData);
+  }
   try {
     await api(`/api/logs/${logId}`, { method: "DELETE" });
-    state.expandedLogId = null;
-    await loadDay();
   } catch (err) {
+    await loadDay();
     showToast(err.message, true);
   }
 };
 
 window.deleteLogGroup = async function (ids) {
-  try {
-    for (const id of ids) {
-      await api(`/api/logs/${id}`, { method: "DELETE" });
-    }
+  // Optimistic 0ms delete
+  const idSet = new Set(ids);
+  if (state.dayData) {
+    state.dayData.logs = state.dayData.logs.filter((x) => !idSet.has(x.id));
+    recomputeDayTotals(state.dayData);
     state.expandedLogId = null;
-    await loadDay();
+    renderDay(state.dayData);
+  }
+  try {
+    await Promise.all(ids.map((id) => api(`/api/logs/${id}`, { method: "DELETE" })));
   } catch (err) {
+    await loadDay();
     showToast(err.message, true);
   }
 };
+
+// ---------- Native Gemini Audio Voice Recording ----------
+let _mediaRecorder = null;
+let _audioChunks = [];
+let _recTimer = null;
+let _recSeconds = 0;
+
+async function toggleVoiceRecording() {
+  const btn = document.getElementById("voice-rec-btn");
+  const label = document.getElementById("voice-rec-label");
+
+  if (_mediaRecorder && _mediaRecorder.state === "recording") {
+    _mediaRecorder.stop();
+    return;
+  }
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return showToast("Voice recording not supported in this browser", true);
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac"];
+    const mimeType = preferredTypes.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+    _mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    _audioChunks = [];
+    _recSeconds = 0;
+
+    _mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) _audioChunks.push(e.data);
+    };
+
+    _mediaRecorder.onstop = async () => {
+      clearInterval(_recTimer);
+      stream.getTracks().forEach((t) => t.stop());
+      btn.classList.remove("voice-recording");
+      label.textContent = "Listening…";
+      btn.disabled = true;
+
+      try {
+        const finalMime = _mediaRecorder.mimeType || mimeType || "audio/mp4";
+        const blob = new Blob(_audioChunks, { type: finalMime });
+        if (blob.size < 200) {
+          showToast("Recording too short", true);
+          return;
+        }
+        const b64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+        const res = await api("/api/parse-audio", {
+          method: "POST",
+          body: JSON.stringify({
+            audio_base64: b64,
+            mime_type: finalMime,
+            default_meal_type: "snack",
+            log_date: state.date,
+          }),
+        });
+        state.parsedDraft = res;
+        renderParsedDraft();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        label.textContent = "Speak";
+      }
+    };
+
+    _mediaRecorder.start();
+    btn.classList.add("voice-recording");
+    label.textContent = "0:00";
+    _recTimer = setInterval(() => {
+      _recSeconds += 1;
+      const m = Math.floor(_recSeconds / 60);
+      const s = String(_recSeconds % 60).padStart(2, "0");
+      label.textContent = `${m}:${s}`;
+      if (_recSeconds >= 45 && _mediaRecorder && _mediaRecorder.state === "recording") {
+        _mediaRecorder.stop();
+      }
+    }, 1000);
+  } catch (err) {
+    showToast("Microphone permission denied", true);
+  }
+}
 
 // ---------- AI Add / Parse ----------
 async function handleParseFood() {
@@ -1113,9 +1264,9 @@ function renderFoodsList() {
             expanded
               ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
                   <div class="font-medium">C ${f.carbs_per_100g}g · F ${f.fat_per_100g}g · Default ${f.default_serving_g}g</div>
-                  <div class="flex gap-1.5">
-                    <button onclick="openFoodModal(${f.id})" class="btn-soft !py-1 !px-3 text-xs">Edit</button>
-                    <button onclick="deleteFood(${f.id})" class="btn-soft !py-1 !px-3 text-xs !text-rose-600 hover:!bg-rose-50">Delete</button>
+                  <div class="grid grid-cols-2 gap-2.5 w-full mt-1">
+                    <button onclick="openFoodModal(${f.id})" class="btn-soft row-action-btn w-full">Edit</button>
+                    <button onclick="deleteFood(${f.id})" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>
                   </div>
                 </div>`
               : ""
@@ -1274,9 +1425,9 @@ function renderMealsList() {
             expanded
               ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
                   <div class="font-medium">${summary}</div>
-                  <div class="flex gap-1.5">
-                    <button onclick="openMealModal(${m.id})" class="btn-soft !py-1 !px-3 text-xs">Edit</button>
-                    <button onclick="deleteMeal(${m.id})" class="btn-soft !py-1 !px-3 text-xs !text-rose-600 hover:!bg-rose-50">Delete</button>
+                  <div class="grid grid-cols-2 gap-2.5 w-full mt-1">
+                    <button onclick="openMealModal(${m.id})" class="btn-soft row-action-btn w-full">Edit</button>
+                    <button onclick="deleteMeal(${m.id})" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>
                   </div>
                 </div>`
               : ""

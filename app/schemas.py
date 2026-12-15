@@ -191,6 +191,13 @@ class ParseFoodRequest(BaseModel):
     log_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
+class ParseAudioRequest(BaseModel):
+    audio_base64: str = Field(..., min_length=10)
+    mime_type: str = Field(default="audio/webm", max_length=80)
+    default_meal_type: MealType = "snack"
+    log_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
 class ParsedFoodItem(BaseModel):
     food_id: int | None = None
     food_name: str

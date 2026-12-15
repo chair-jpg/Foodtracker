@@ -150,15 +150,17 @@ def parse_json_response(text: str | None) -> Any:
 
 
 def generate_json_with_fallback(
-    prompt: str,
+    prompt: str | list[Any],
     *,
     api_key: str | None = None,
     preferred_cached: str = "",
     response_schema: Any = None,
     timeout_ms: int = 30_000,
+    require_audio: bool = False,
 ) -> tuple[Any, str]:
     """Call Gemini with automatic model discovery & fallback, returning (parsed_json, model_name).
 
+    `prompt` may be a string or a list of multimodal parts (e.g. [text, Part.from_bytes(...)]).
     Persist the returned `model_name` in your app's state/DB and pass it back as
     `preferred_cached` on subsequent calls to hit the working model first.
     """
@@ -204,7 +206,7 @@ def generate_json_with_fallback(
     errors: list[str] = []
 
     # Fast path: try the cached working model directly without calling models.list()
-    if preferred_cached:
+    if preferred_cached and (not require_audio or not preferred_cached.lower().startswith("gemma-")):
         try:
             return _try_model(preferred_cached)
         except Exception as exc:
@@ -216,7 +218,10 @@ def generate_json_with_fallback(
             if code in {"401", "403"} or "API_KEY_INVALID" in upper_msg or "PERMISSION_DENIED" in upper_msg:
                 raise RuntimeError(f"Gemini authentication error ({preferred_cached}): {message}") from exc
 
-    model_names = [m for m in discover_gemini_models(client, preferred_cached="") if m != preferred_cached]
+    model_names = [
+        m for m in discover_gemini_models(client, preferred_cached="")
+        if m != preferred_cached and (not require_audio or not m.lower().startswith("gemma-"))
+    ]
     if not model_names:
         raise RuntimeError("No usable Gemini models discovered: " + " | ".join(errors))
 

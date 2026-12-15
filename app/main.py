@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import logging
@@ -32,6 +33,7 @@ from app.schemas import (
     MealTemplateCreate,
     MealTemplateItemOut,
     MealTemplateOut,
+    ParseAudioRequest,
     ParseFoodRequest,
     ParseFoodResponse,
     ParseLibraryRequest,
@@ -708,6 +710,25 @@ def api_parse_food(payload: ParseFoodRequest, db: Session = Depends(get_db)):
         return parse_food_input(db, payload.text, default_meal_type=payload.default_meal_type)
     except Exception as exc:
         LOG.exception("Gemini parse failed")
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.post("/api/parse-audio", response_model=ParseFoodResponse)
+def api_parse_audio(payload: ParseAudioRequest, db: Session = Depends(get_db)):
+    try:
+        raw_b64 = payload.audio_base64.split(",")[-1]
+        audio_bytes = base64.b64decode(raw_b64)
+        if len(audio_bytes) < 100:
+            raise ValueError("Recording was too short")
+        return parse_food_input(
+            db,
+            "",
+            default_meal_type=payload.default_meal_type,
+            audio_bytes=audio_bytes,
+            audio_mime_type=payload.mime_type,
+        )
+    except Exception as exc:
+        LOG.exception("Gemini audio parse failed")
         raise HTTPException(status_code=502, detail=str(exc))
 
 

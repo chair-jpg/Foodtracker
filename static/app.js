@@ -499,7 +499,9 @@ function renderDay(data) {
         const idsJson = JSON.stringify(entry.items.map((x) => x.id));
         const isFresh = entry.items.some((x) => state.recentAddedIds.has(x.id));
         return `
-          <div data-row-key="${entry.key}" class="log-row px-4 py-3.5 ${isFresh ? "row-enter" : ""}" onclick="toggleLogExpand('${entry.key}')">
+          <div data-row-key="${entry.key}" class="swipe-item ${isFresh ? "row-enter" : ""}">
+            <button type="button" class="swipe-delete-bg" onclick='event.stopPropagation(); deleteLogGroup(${idsJson}, "${entry.key}")'>Delete</button>
+            <div class="swipe-content log-row px-4 py-3.5" onclick="handleRowClick('${entry.key}', this)">
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
@@ -539,6 +541,7 @@ function renderDay(data) {
                   </div>`
                 : ""
             }
+            </div>
           </div>`;
       }
 
@@ -547,7 +550,9 @@ function renderDay(data) {
       const gramsText = formatAmountLabel(item.grams, item.food_id);
       const isFresh = state.recentAddedIds.has(item.id);
       return `
-        <div data-row-key="log-${item.id}" class="log-row px-4 py-3.5 ${isFresh ? "row-enter" : ""}" onclick="toggleLogExpand(${item.id})">
+        <div data-row-key="log-${item.id}" class="swipe-item ${isFresh ? "row-enter" : ""}">
+          <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteLog(${item.id})">Delete</button>
+          <div class="swipe-content log-row px-4 py-3.5" onclick="handleRowClick(${item.id}, this)">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(item.food_name)}</div>
@@ -573,6 +578,7 @@ function renderDay(data) {
                 </div>`
               : ""
           }
+          </div>
         </div>`;
     })
     .join("");
@@ -581,7 +587,9 @@ function renderDay(data) {
   if (hasWeight) {
     const wExpanded = state.expandedLogId === "weight";
     weightRowHtml = `
-      <div data-row-key="weight" class="weight-row px-4 py-3.5 ${hasLogs ? "border-t-2 border-emerald-100/90" : ""}" onclick="toggleLogExpand('weight')">
+      <div data-row-key="weight" class="swipe-item ${hasLogs ? "border-t-2 border-emerald-100/90" : ""}">
+        <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteDayWeight()">Delete</button>
+        <div class="swipe-content weight-row px-4 py-3.5" onclick="handleRowClick('weight', this)">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <svg class="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 10a4 4 0 0 1 8 0"/><path d="M12 10l2-2"/></svg>
@@ -597,11 +605,91 @@ function renderDay(data) {
               </div>`
             : ""
         }
+        </div>
       </div>`;
   }
 
   container.innerHTML = foodRowsHtml + weightRowHtml;
   state.recentAddedIds.clear();
+  attachSwipeHandlers(container);
+}
+
+let _openSwipeEl = null;
+
+function closeOpenSwipe() {
+  if (_openSwipeEl) {
+    _openSwipeEl.style.transform = "translateX(0px)";
+    _openSwipeEl.dataset.swipeOpen = "0";
+    _openSwipeEl = null;
+  }
+}
+
+window.handleRowClick = function (id, el) {
+  if (el && el.dataset.swipeOpen === "1") {
+    closeOpenSwipe();
+    return;
+  }
+  if (_openSwipeEl) {
+    closeOpenSwipe();
+    return;
+  }
+  toggleLogExpand(id);
+};
+
+function attachSwipeHandlers(container) {
+  container.querySelectorAll(".swipe-content").forEach((el) => {
+    let startX = 0;
+    let startY = 0;
+    let curX = 0;
+    let isHoriz = null;
+
+    el.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length !== 1) return;
+        if (_openSwipeEl && _openSwipeEl !== el) closeOpenSwipe();
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        curX = el.dataset.swipeOpen === "1" ? -88 : 0;
+        isHoriz = null;
+      },
+      { passive: true }
+    );
+
+    el.addEventListener(
+      "touchmove",
+      (e) => {
+        if (e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+        if (isHoriz === null) {
+          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+          isHoriz = Math.abs(dx) > Math.abs(dy);
+        }
+        if (!isHoriz) return;
+        el.classList.add("swiping");
+        const nextX = Math.max(-96, Math.min(0, curX + dx));
+        el.style.transform = `translateX(${nextX}px)`;
+      },
+      { passive: true }
+    );
+
+    el.addEventListener("touchend", (e) => {
+      if (!isHoriz) return;
+      el.classList.remove("swiping");
+      const dx = e.changedTouches[0].clientX - startX;
+      const finalX = curX + dx;
+      if (finalX < -38) {
+        el.style.transform = "translateX(-88px)";
+        el.dataset.swipeOpen = "1";
+        _openSwipeEl = el;
+      } else {
+        el.style.transform = "translateX(0px)";
+        el.dataset.swipeOpen = "0";
+        if (_openSwipeEl === el) _openSwipeEl = null;
+      }
+    });
+  });
 }
 
 window.toggleLogExpand = function (id) {
@@ -961,12 +1049,10 @@ async function toggleVoiceRecording() {
       stopEqVisualizer();
       stream.getTracks().forEach((t) => t.stop());
       btn.classList.remove("voice-recording");
-      label.classList.remove("hidden");
-      label.textContent = "…";
+      label.textContent = "";
+      label.classList.add("hidden");
       btn.disabled = true;
-      document.getElementById("composer-status-text").textContent = "Transcribing voice…";
-      document.getElementById("transcribing-overlay").classList.remove("hidden");
-      chatInput.classList.add("transcribing-shimmer");
+      chatInput.classList.add("field-whoosh");
 
       try {
         const finalMime = _mediaRecorder.mimeType || mimeType || "audio/mp4";
@@ -999,10 +1085,7 @@ async function toggleVoiceRecording() {
         showToast(err.message, true);
       } finally {
         btn.disabled = false;
-        label.textContent = "";
-        label.classList.add("hidden");
-        document.getElementById("transcribing-overlay").classList.add("hidden");
-        chatInput.classList.remove("transcribing-shimmer");
+        chatInput.classList.remove("field-whoosh");
       }
     };
 
@@ -1040,17 +1123,8 @@ async function handleParseFood() {
   }
 
   const btn = document.getElementById("parse-btn");
-  const btnText = document.getElementById("parse-btn-text");
-  const spinner = document.getElementById("parse-spinner");
-  const overlay = document.getElementById("transcribing-overlay");
-  const statusTxt = document.getElementById("composer-status-text");
-
   btn.disabled = true;
-  btnText.textContent = "Adding…";
-  spinner.classList.remove("hidden");
-  statusTxt.textContent = "Analyzing…";
-  overlay.classList.remove("hidden");
-  input.classList.add("transcribing-shimmer");
+  input.classList.add("field-whoosh");
   document.getElementById("parsed-preview").classList.add("hidden");
 
   try {
@@ -1064,10 +1138,7 @@ async function handleParseFood() {
     showToast(err.message, true);
   } finally {
     btn.disabled = false;
-    btnText.textContent = "Add";
-    spinner.classList.add("hidden");
-    overlay.classList.add("hidden");
-    input.classList.remove("transcribing-shimmer");
+    input.classList.remove("field-whoosh");
   }
 }
 
@@ -1138,6 +1209,8 @@ function renderParsedDraft() {
       }
 
       const { item, idx } = g;
+      const pw = getPieceWeight(item.food_id);
+      const pieceCount = pw ? Math.round((item.grams / pw) * 10) / 10 : null;
       return `
       <div class="bg-[#f5f5f7] rounded-2xl p-3.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
@@ -1154,10 +1227,19 @@ function renderParsedDraft() {
 
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2">
-            <input type="number" step="1" min="1" value="${item.grams}"
-              oninput="updateDraftGrams(${idx}, this.value)"
-              class="input-clean !py-1 !px-2.5 w-20 text-xs font-semibold !bg-white" />
-            <span class="text-slate-400 font-medium">g</span>
+            ${
+              pw
+                ? `<div class="inline-flex items-center gap-1 bg-white rounded-full px-1.5 py-0.5 border border-slate-200/80">
+                    <button type="button" onclick="stepDraftPieces(${idx}, -1, ${pw})" class="w-6 h-6 rounded-full hover:bg-slate-100 font-bold text-slate-600">−</button>
+                    <span id="draft-count-${idx}" class="font-bold text-slate-900 px-1">${pieceCount}×</span>
+                    <button type="button" onclick="stepDraftPieces(${idx}, 1, ${pw})" class="w-6 h-6 rounded-full hover:bg-slate-100 font-bold text-slate-600">+</button>
+                  </div>
+                  <span id="draft-grams-lbl-${idx}" class="text-slate-400">(${Math.round(item.grams)}g)</span>`
+                : `<input type="number" step="1" min="1" value="${item.grams}"
+                    oninput="updateDraftGrams(${idx}, this.value)"
+                    class="input-clean !py-1 !px-2.5 w-20 text-xs font-semibold !bg-white" />
+                  <span class="text-slate-400 font-medium">g</span>`
+            }
             <span id="draft-macros-${idx}" class="text-slate-700 font-semibold ml-1">
               ${Math.round(item.kcal)} kcal · <span class="text-indigo-600">${Math.round(item.protein_g)}g P</span>
             </span>
@@ -1193,6 +1275,19 @@ function renderParsedDraft() {
     weightRow.classList.add("hidden");
   }
 }
+
+window.stepDraftPieces = function (idx, delta, pieceWeight) {
+  if (!state.parsedDraft || !state.parsedDraft.items[idx]) return;
+  const item = state.parsedDraft.items[idx];
+  const curCount = Math.round((item.grams / pieceWeight) * 10) / 10;
+  const nextCount = Math.max(0.5, Math.round((curCount + delta) * 10) / 10);
+  const nextGrams = Math.round(nextCount * pieceWeight * 10) / 10;
+  updateDraftGrams(idx, nextGrams);
+  const cEl = document.getElementById(`draft-count-${idx}`);
+  if (cEl) cEl.textContent = `${nextCount}×`;
+  const gEl = document.getElementById(`draft-grams-lbl-${idx}`);
+  if (gEl) gEl.textContent = `(${Math.round(nextGrams)}g)`;
+};
 
 window.updateDraftGrams = function (idx, val) {
   const g = parseFloat(val);

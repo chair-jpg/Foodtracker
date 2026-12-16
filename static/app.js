@@ -244,6 +244,20 @@ function bindEvents() {
     inp.value = Math.round(next * 10) / 10;
     syncNumberEditHint();
   });
+  document.getElementById("chat-clear-btn").addEventListener("click", () => {
+    const inp = document.getElementById("chat-input");
+    abortActiveParse();
+    _parseSeq++;
+    inp.value = "";
+    state.parsedDraft = null;
+    syncAddButtonLabel();
+    syncChatClearBtn();
+    setComposerState("idle");
+    const parseBtn = document.getElementById("parse-btn");
+    if (parseBtn) parseBtn.disabled = false;
+    collapseParsedPreview();
+    inp.focus();
+  });
   document.getElementById("chat-input").addEventListener("input", () => {
     const inp = document.getElementById("chat-input");
     if (inp.placeholder !== "What did you eat? (or log your weight)") {
@@ -253,6 +267,7 @@ function bindEvents() {
     if (parseBtn && parseBtn.disabled && inp.value.trim()) {
       parseBtn.disabled = false;
     }
+    syncChatClearBtn();
     if (!inp.value.trim() && !state.parsedDraft) syncAddButtonLabel();
   });
 
@@ -278,6 +293,20 @@ function bindEvents() {
   document.getElementById("library-chat-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) handleLibraryParse();
   });
+  document.getElementById("lib-clear-btn").addEventListener("click", () => {
+    const inp = document.getElementById("library-chat-input");
+    abortActiveLibraryParse();
+    _libParseSeq++;
+    inp.value = "";
+    state.libraryDraft = null;
+    syncLibraryAddLabel();
+    syncLibraryClearBtn();
+    setLibraryComposerState("idle");
+    const libBtn = document.getElementById("library-parse-btn");
+    if (libBtn) libBtn.disabled = false;
+    collapseEl("library-parsed-preview");
+    inp.focus();
+  });
   document.getElementById("library-chat-input").addEventListener("input", () => {
     const inp = document.getElementById("library-chat-input");
     if (inp.placeholder !== "Describe a food or meal to add...") {
@@ -287,6 +316,7 @@ function bindEvents() {
     if (libBtn && libBtn.disabled && inp.value.trim()) {
       libBtn.disabled = false;
     }
+    syncLibraryClearBtn();
     if (!inp.value.trim() && !state.libraryDraft) syncLibraryAddLabel();
   });
   document.getElementById("library-cancel-btn").addEventListener("click", () => {
@@ -470,7 +500,7 @@ function renderDay(data) {
   // Water Ring
   const prevW = state.lastTotals.water;
   const newW = data.water_ml / 1000;
-  animateNumber(document.getElementById("sum-water-l"), prevW, newW, 1);
+  animateNumber(document.getElementById("sum-water-l"), prevW, newW, 2);
   if (newW > prevW) popRing("ring-water");
   state.lastTotals.water = newW;
 
@@ -1330,11 +1360,27 @@ function blobToDataUrl(blob) {
   });
 }
 
+function syncChatClearBtn() {
+  const inp = document.getElementById("chat-input");
+  const btn = document.getElementById("chat-clear-btn");
+  if (!inp || !btn) return;
+  btn.classList.toggle("hidden", !inp.value.length);
+}
+
+function syncLibraryClearBtn() {
+  const inp = document.getElementById("library-chat-input");
+  const btn = document.getElementById("lib-clear-btn");
+  if (!inp || !btn) return;
+  btn.classList.toggle("hidden", !inp.value.length);
+}
+
 function revealTranscriptInInput(el, text) {
   el.value = text;
   el.classList.remove("transcript-reveal");
   void el.offsetWidth;
   el.classList.add("transcript-reveal");
+  syncChatClearBtn();
+  syncLibraryClearBtn();
 }
 
 function setComposerState(mode, statusText = "Transcribing") {
@@ -1738,6 +1784,7 @@ async function confirmParsedItems() {
   state.parsedDraft = null;
   syncAddButtonLabel();
   document.getElementById("chat-input").value = "";
+  syncChatClearBtn();
   collapseParsedPreview();
 
   // Step 2: Stagger list bounce-up + ring count-up by 220ms so your eye clearly sees the transition
@@ -2360,6 +2407,7 @@ async function confirmLibraryDraft() {
     state.libraryDraft = null;
     syncLibraryAddLabel();
     document.getElementById("library-chat-input").value = "";
+    syncLibraryClearBtn();
     collapseEl("library-parsed-preview");
     await Promise.all([loadFoods(document.getElementById("food-search").value), loadMeals(), loadDay()]);
   } catch (err) {

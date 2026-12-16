@@ -126,9 +126,10 @@
           <textarea
             id="chat-input"
             rows="2"
-            class="input-clean w-full resize-none text-center sm:text-left block relative z-10"
+            class="input-clean w-full resize-none text-center sm:text-left block relative z-10 !pr-9"
             placeholder="What did you eat? (or log your weight)"
           ></textarea>
+          <button id="chat-clear-btn" type="button" class="field-clear-btn hidden" title="Clear text" aria-label="Clear text">✕</button>
           <div id="field-status-overlay" class="field-aurora-overlay hidden absolute inset-[1.5px] rounded-[0.95rem] overflow-hidden flex items-center justify-center pointer-events-none z-20">
             <canvas id="fluid-canvas" class="absolute inset-0 w-full h-full"></canvas>
             <span id="field-status-label" class="relative z-10 field-status-text">Analyzing</span>
@@ -195,18 +196,15 @@
             <div class="relative w-24 h-24 sm:w-32 sm:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
-                <circle fill="none" stroke="rgba(244,63,94,0.10)" cx="60" cy="60" r="48" stroke-width="4.5"></circle>
-                <circle id="ring-kcal" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-kcal)" stroke-width="4.5" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                <circle fill="none" stroke="rgba(244,63,94,0.10)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                <circle id="ring-kcal" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-kcal)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span id="sum-kcal" class="num-bold text-2xl sm:text-3xl text-slate-900 leading-none">0</span>
-                <span class="mono-data text-[10px] text-slate-400 mt-1.5">/ <span id="goal-kcal">2200</span></span>
+                <span id="sum-kcal" class="num-bold text-[20px] sm:text-[26px] text-slate-900 leading-none">0</span>
+                <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="goal-kcal">2200</span></span>
               </div>
             </div>
-            <div class="mt-2.5 hud-label inline-flex items-center gap-1">
-              <svg class="w-3.5 h-3.5 text-[#ff5e3a]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c.5 4-2.5 6-2.5 10a4.5 4.5 0 0 0 9 0c0-3-1.5-5.5-3.5-7 0 2-1 3-2 3.5C13 6 12.5 3.5 12 2z"/></svg>
-              <span>Calories</span>
-            </div>
+            <div class="mt-2.5 hud-label">Calories</div>
             <div id="remaining-kcal" class="text-xs font-semibold text-[#ff6b4a] mt-0.5">2200 left</div>
           </div>
 
@@ -215,18 +213,15 @@
             <div class="relative w-24 h-24 sm:w-32 sm:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
-                <circle fill="none" stroke="rgba(79,70,229,0.10)" cx="60" cy="60" r="48" stroke-width="4.5"></circle>
-                <circle id="ring-protein" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-protein)" stroke-width="4.5" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                <circle fill="none" stroke="rgba(79,70,229,0.10)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                <circle id="ring-protein" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-protein)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span id="sum-protein" class="num-bold text-2xl sm:text-3xl text-slate-900 leading-none">0</span>
-                <span class="mono-data text-[10px] text-slate-400 mt-1.5">/ <span id="goal-protein">160</span>g</span>
+                <span id="sum-protein" class="num-bold text-[20px] sm:text-[26px] text-slate-900 leading-none">0</span>
+                <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="goal-protein">160</span>g</span>
               </div>
             </div>
-            <div class="mt-2.5 hud-label inline-flex items-center gap-1">
-              <svg class="w-3.5 h-3.5 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-              <span>Protein</span>
-            </div>
+            <div class="mt-2.5 hud-label">Protein</div>
             <div id="remaining-protein" class="text-xs font-semibold text-indigo-500 mt-0.5">160 g left</div>
           </div>
 
@@ -235,18 +230,15 @@
             <div class="relative w-24 h-24 sm:w-32 sm:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
-                <circle fill="none" stroke="rgba(6,182,212,0.12)" cx="60" cy="60" r="48" stroke-width="4.5"></circle>
-                <circle id="ring-water" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-water)" stroke-width="4.5" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                <circle fill="none" stroke="rgba(6,182,212,0.12)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                <circle id="ring-water" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-water)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span id="sum-water-l" class="num-bold text-2xl sm:text-3xl text-slate-900 leading-none">0.0</span>
-                <span class="mono-data text-[10px] text-slate-400 mt-1.5">/ <span id="goal-water-l">2.5</span>L</span>
+                <span id="sum-water-l" class="num-bold text-[20px] sm:text-[26px] text-slate-900 leading-none">0.00</span>
+                <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="goal-water-l">2.5</span>L</span>
               </div>
             </div>
-            <div class="mt-2.5 hud-label inline-flex items-center gap-1">
-              <svg class="w-3.5 h-3.5 text-cyan-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
-              <span>Water</span>
-            </div>
+            <div class="mt-2.5 hud-label">Water</div>
             <button onclick="addWater(250)" class="mt-1 px-3 py-0.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-600 hover:bg-sky-100 border border-sky-200/60 transition">+ 250 ml</button>
           </div>
 
@@ -307,9 +299,10 @@
           <textarea
             id="library-chat-input"
             rows="2"
-            class="input-clean w-full resize-none text-center sm:text-left block relative z-10"
+            class="input-clean w-full resize-none text-center sm:text-left block relative z-10 !pr-9"
             placeholder="Describe a food or meal to add..."
           ></textarea>
+          <button id="lib-clear-btn" type="button" class="field-clear-btn hidden" title="Clear text" aria-label="Clear text">✕</button>
           <div id="lib-status-overlay" class="field-aurora-overlay hidden absolute inset-[1.5px] rounded-[0.95rem] overflow-hidden flex items-center justify-center pointer-events-none z-20">
             <canvas id="lib-fluid-canvas" class="absolute inset-0 w-full h-full"></canvas>
             <span id="lib-status-label" class="relative z-10 field-status-text">Transcribing</span>
@@ -395,18 +388,15 @@
             <div class="relative w-24 h-24 sm:w-32 sm:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
-                <circle fill="none" stroke="rgba(244,63,94,0.10)" cx="60" cy="60" r="48" stroke-width="4.5"></circle>
-                <circle id="trend-ring-kcal" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-kcal)" stroke-width="4.5" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                <circle fill="none" stroke="rgba(244,63,94,0.10)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                <circle id="trend-ring-kcal" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-kcal)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span id="kpi-kcal" class="num-bold text-2xl sm:text-3xl text-slate-900 leading-none">—</span>
-                <span class="mono-data text-[10px] text-slate-400 mt-1.5">/ <span id="trend-goal-kcal">2200</span></span>
+                <span id="kpi-kcal" class="num-bold text-[20px] sm:text-[26px] text-slate-900 leading-none">—</span>
+                <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="trend-goal-kcal">2200</span></span>
               </div>
             </div>
-            <div class="mt-2.5 hud-label inline-flex items-center gap-1">
-              <svg class="w-3.5 h-3.5 text-[#ff5e3a]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c.5 4-2.5 6-2.5 10a4.5 4.5 0 0 0 9 0c0-3-1.5-5.5-3.5-7 0 2-1 3-2 3.5C13 6 12.5 3.5 12 2z"/></svg>
-              <span>Calories</span>
-            </div>
+            <div class="mt-2.5 hud-label">Calories</div>
             <div id="trend-diff-kcal" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
           </div>
 
@@ -415,18 +405,15 @@
             <div class="relative w-24 h-24 sm:w-32 sm:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
-                <circle fill="none" stroke="rgba(79,70,229,0.10)" cx="60" cy="60" r="48" stroke-width="4.5"></circle>
-                <circle id="trend-ring-protein" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-protein)" stroke-width="4.5" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                <circle fill="none" stroke="rgba(79,70,229,0.10)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                <circle id="trend-ring-protein" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-protein)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span id="kpi-protein" class="num-bold text-2xl sm:text-3xl text-slate-900 leading-none">—</span>
-                <span class="mono-data text-[10px] text-slate-400 mt-1.5">/ <span id="trend-goal-protein">160</span>g</span>
+                <span id="kpi-protein" class="num-bold text-[20px] sm:text-[26px] text-slate-900 leading-none">—</span>
+                <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="trend-goal-protein">160</span>g</span>
               </div>
             </div>
-            <div class="mt-2.5 hud-label inline-flex items-center gap-1">
-              <svg class="w-3.5 h-3.5 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-              <span>Protein</span>
-            </div>
+            <div class="mt-2.5 hud-label">Protein</div>
             <div id="trend-diff-protein" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
           </div>
 
@@ -435,18 +422,15 @@
             <div class="relative w-24 h-24 sm:w-32 sm:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
-                <circle fill="none" stroke="rgba(16,185,129,0.12)" cx="60" cy="60" r="48" stroke-width="4.5"></circle>
-                <circle id="trend-ring-weight" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-weight)" stroke-width="4.5" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                <circle fill="none" stroke="rgba(16,185,129,0.12)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                <circle id="trend-ring-weight" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-weight)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span id="kpi-weight" class="num-bold text-2xl sm:text-3xl text-slate-900 leading-none">—</span>
-                <span id="trend-goal-weight" class="mono-data text-[10px] text-slate-400 mt-1.5">kg</span>
+                <span id="kpi-weight" class="num-bold text-[20px] sm:text-[26px] text-slate-900 leading-none">—</span>
+                <span id="trend-goal-weight" class="mono-data text-[10px] text-slate-400 mt-1">kg</span>
               </div>
             </div>
-            <div class="mt-2.5 hud-label inline-flex items-center gap-1">
-              <svg class="w-3.5 h-3.5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 10a4 4 0 0 1 8 0"/><path d="M12 10l2-2"/></svg>
-              <span>Weight</span>
-            </div>
+            <div class="mt-2.5 hud-label">Weight</div>
             <div id="kpi-delta" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
           </div>
 

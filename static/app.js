@@ -3120,13 +3120,13 @@ function renderMealsList() {
       return `
         <div data-row-key="meal-${m.id}" class="swipe-item">
           <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteMeal(${m.id}, true)">Delete</button>
-          <div class="swipe-content log-row px-4 py-3.5" onclick="toggleMealExpand(${m.id}, this)">
+          <div class="swipe-content log-row px-4 py-3 lg:py-2" onclick="toggleMealExpand(${m.id}, this)">
             <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(m.name)}</div>
-                <div class="text-xs font-medium text-slate-400 mt-0.5">${Math.round(m.total_kcal)} kcal · <span class="text-indigo-500 font-semibold">${Math.round(m.total_protein_g)}g P</span></div>
+              <div class="min-w-0 flex-1 lg:flex lg:items-center lg:justify-between lg:gap-3">
+                <div class="text-[15px] lg:text-[13.5px] font-semibold lg:font-medium text-slate-900 truncate">${escapeHtml(m.name)}</div>
+                <div class="text-xs font-medium text-slate-400 mt-0.5 lg:mt-0 shrink-0 tabular-nums">${Math.round(m.total_kcal)} kcal · <span class="text-indigo-500 font-semibold">${Math.round(m.total_protein_g)}g P</span></div>
               </div>
-              <button onclick="event.stopPropagation(); logMealTemplate(${m.id}, this)" class="pill-quick shrink-0">+ Add</button>
+              <button onclick="event.stopPropagation(); logMealTemplate(${m.id}, this)" class="pill-quick lg:!py-1 lg:!px-2.5 lg:!text-[11px] shrink-0">+ Add</button>
             </div>
             ${
               expanded

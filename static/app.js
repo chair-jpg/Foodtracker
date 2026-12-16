@@ -682,6 +682,23 @@ function renderDay(data) {
     }
   }
 
+  const foodHeaderHtml = hasLogs
+    ? `<div class="cat-card-header px-4 py-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-100">
+        <span>Item</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="w-11 text-right">kcal</span>
+          <span class="w-10 text-right">Prot</span>
+        </div>
+      </div>`
+    : "";
+
+  const formatProtCell = (p) => {
+    const rounded = Math.round(p);
+    if (rounded >= 10) return `<span class="w-10 text-right font-semibold text-indigo-500">${rounded}g</span>`;
+    if (rounded > 0) return `<span class="w-10 text-right text-slate-400">${rounded}g</span>`;
+    return `<span class="w-10 text-right text-slate-300">—</span>`;
+  };
+
   const foodRowsHtml = groupedEntries
     .map((entry) => {
       if (entry.type === "meal") {
@@ -694,19 +711,16 @@ function renderDay(data) {
           <div data-row-key="${entry.key}" class="swipe-item ${isFresh ? "row-enter" : ""}">
             <button type="button" class="swipe-delete-bg" onclick='event.stopPropagation(); deleteLogGroup(${idsJson}, "${entry.key}")'>Delete</button>
             <div class="swipe-content log-row px-4 py-2.5" onclick="handleRowClick('${entry.key}', this)">
-            <div class="flex items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(entry.mealName)}</span>
-                  <span class="text-[11px] font-semibold text-slate-400">${entry.items.length} items ${expanded ? "▴" : "▾"}</span>
-                </div>
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="min-w-0 flex-1">
+                <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(entry.mealName)}</div>
                 <div class="text-xs font-medium text-slate-400 mt-0.5 truncate">
-                  ${entry.items.map((x) => `${escapeHtml(x.food_name)} (${x.grams}g)`).join(" · ")}
+                  <span class="whitespace-nowrap">${entry.items.length} items ${expanded ? "▴" : "▾"}</span> · ${entry.items.map((x) => `${escapeHtml(x.food_name)} (${x.grams}g)`).join(" · ")}
                 </div>
               </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <span class="num-bold text-[15px] font-bold text-slate-900">${totKcal} <span class="text-xs font-medium text-slate-400">kcal</span></span>
-                <span class="num-bold px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-600">${totProt}g P</span>
+              <div class="flex items-center gap-2 shrink-0 tabular-nums text-[14px]">
+                <span class="w-11 text-right font-semibold text-slate-900">${totKcal}</span>
+                ${formatProtCell(totProt)}
               </div>
             </div>
             ${
@@ -741,23 +755,27 @@ function renderDay(data) {
       const expanded = state.expandedLogId === item.id;
       const gramsText = formatAmountLabel(item.grams, item.food_id);
       const isFresh = state.recentAddedIds.has(item.id);
+      const linkedFood = item.food_id ? state.foods.find((f) => f.id === item.food_id) : null;
+      const brandClean = linkedFood && linkedFood.brand ? linkedFood.brand.trim() : "";
+      const brandInfo = brandClean && !/^(generic|generic de|generic eu|fresh)$/i.test(brandClean) ? brandClean : "";
       return `
         <div data-row-key="log-${item.id}" class="swipe-item ${isFresh ? "row-enter" : ""}">
           <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteLog(${item.id})">Delete</button>
           <div class="swipe-content log-row px-4 py-2.5" onclick="handleRowClick(${item.id}, this)">
-          <div class="flex items-center justify-between gap-3">
-            <div class="min-w-0">
+          <div class="flex items-center justify-between gap-2.5">
+            <div class="min-w-0 flex-1">
               <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(item.food_name)}</div>
               ${gramsText ? `<div class="text-xs font-medium text-slate-400 mt-0.5">${gramsText}</div>` : ""}
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <span class="num-bold text-[15px] font-bold text-slate-900">${Math.round(item.kcal)} <span class="text-xs font-medium text-slate-400">kcal</span></span>
-              <span class="num-bold px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-600">${Math.round(item.protein_g)}g P</span>
+            <div class="flex items-center gap-2 shrink-0 tabular-nums text-[14px]">
+              <span class="w-11 text-right font-semibold text-slate-900">${Math.round(item.kcal)}</span>
+              ${formatProtCell(item.protein_g)}
             </div>
           </div>
           ${
             expanded
               ? `<div class="mt-3 pt-3 border-t border-slate-100 space-y-3 text-xs text-slate-500" onclick="event.stopPropagation()">
+                  ${brandInfo ? `<div class="font-semibold text-slate-600">Brand: ${escapeHtml(brandInfo)}</div>` : ""}
                   <div class="font-medium">C ${item.carbs_g}g · F ${item.fat_g}g · Fiber ${item.fiber_g}g · Sugar ${item.sugar_g}g · Na ${Math.round(item.sodium_mg)}mg</div>
                   <div class="grid grid-cols-2 gap-2.5">
                     ${
@@ -827,7 +845,7 @@ function renderDay(data) {
       </div>`;
   }
 
-  container.innerHTML = foodRowsHtml + waterRowHtml + weightRowHtml;
+  container.innerHTML = foodHeaderHtml + foodRowsHtml + waterRowHtml + weightRowHtml;
   state.recentAddedIds.clear();
   attachSwipeHandlers(container);
 }
@@ -2841,7 +2859,7 @@ function renderFoodRowHtml(f) {
         ${
           expanded
             ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
-                <div class="font-medium">C ${f.carbs_per_100g}g · F ${f.fat_per_100g}g · Default ${f.default_serving_g}g</div>
+                <div class="font-medium">${brandClean && !/^(generic|generic de|generic eu|fresh)$/i.test(brandClean) ? `<span class="text-slate-700 font-semibold">${escapeHtml(brandClean)}</span> · ` : ""}C ${f.carbs_per_100g}g · F ${f.fat_per_100g}g · Default ${f.default_serving_g}g</div>
                 <div class="grid grid-cols-2 gap-2.5 w-full mt-1">
                   <button onclick="openFoodModal(${f.id})" class="btn-soft row-action-btn w-full">Edit</button>
                   <button onclick="deleteFood(${f.id}, true)" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>

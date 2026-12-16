@@ -1635,6 +1635,7 @@ async function toggleVoiceRecording() {
     };
 
     _mediaRecorder.start();
+    setComposerExpanded("composer-row", true);
     btn.classList.add("voice-recording");
     label.classList.remove("hidden");
     label.textContent = "0:00";
@@ -2316,6 +2317,7 @@ async function toggleLibraryVoice() {
     };
 
     _libMediaRecorder.start();
+    setComposerExpanded("lib-composer-row", true);
     btn.classList.add("voice-recording");
     label.classList.remove("hidden");
     label.textContent = "0:00";

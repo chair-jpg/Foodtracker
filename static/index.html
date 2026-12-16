@@ -70,9 +70,50 @@
   <!-- Toast -->
   <div id="toast" class="hidden fixed top-4 right-4 z-50 px-4 py-2.5 rounded-2xl text-sm font-semibold shadow-xl border"></div>
 
-  <!-- Sticky Top Header: Centered Big Date + Theme Toggle -->
+  <!-- App Shell: Mobile Stacked | Desktop Sidebar + Horizontal Dashboard -->
+  <div class="app-shell">
+    <!-- Desktop-Only Minimalist Glass Sidebar -->
+    <aside class="desktop-sidebar hidden lg:flex" aria-label="Desktop navigation">
+      <div class="flex items-center gap-2.5 px-2.5 pt-1 pb-4">
+        <img src="/static/favicon-64.png?v=9" alt="" class="w-8 h-8 rounded-xl shadow-xs border border-black/5" />
+        <div class="min-w-0">
+          <div class="text-[15px] font-semibold tracking-tight text-slate-900 leading-tight">FoodTracker</div>
+          <div class="text-[11px] text-slate-400 font-medium">Nutrition &amp; Weight</div>
+        </div>
+      </div>
+
+      <nav class="flex flex-col gap-1 flex-1" aria-label="Sidebar navigation">
+        <button data-tab="today" class="tab-pill sidebar-nav-btn active">
+          <svg class="w-4 h-4 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>Today</span>
+        </button>
+        <button data-tab="foods" class="tab-pill sidebar-nav-btn">
+          <svg class="w-4 h-4 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Foods</span>
+        </button>
+        <button data-tab="trends" class="tab-pill sidebar-nav-btn">
+          <svg class="w-4 h-4 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+          <span>Trends</span>
+        </button>
+        <button data-tab="goals" class="tab-pill sidebar-nav-btn">
+          <svg class="w-4 h-4 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+          <span>Goals</span>
+        </button>
+      </nav>
+
+      <div class="pt-3 border-t border-blue-900/[0.08] flex items-center justify-between px-1">
+        <span class="text-[11px] font-medium text-slate-400">Appearance</span>
+        <button id="desktop-theme-toggle-btn" type="button" class="btn-soft !p-2 leading-none" title="Toggle light / dark theme" aria-label="Toggle theme">
+          <svg class="icon-moon-sync w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="icon-sun-sync w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <div class="app-main-wrap flex-1 min-w-0">
+  <!-- Sticky Top Header: Mobile Date + Tabs | Desktop Sleek Date Topbar -->
   <header class="sticky top-0 z-30 bg-[#e6eef9]/82 backdrop-blur-xl border-b border-blue-900/[0.08]">
-    <div class="max-w-2xl mx-auto px-4 pt-2 pb-2.5 space-y-2">
+    <div class="max-w-2xl lg:max-w-6xl mx-auto px-4 lg:px-8 pt-2 pb-2.5 lg:py-3 space-y-2 lg:space-y-0">
       <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <div class="flex items-center justify-start">
           <button id="today-jump-btn" class="hidden px-3 py-1.5 rounded-full text-xs font-semibold bg-cyan-50 text-cyan-700 hover:bg-cyan-100 border border-cyan-200/60 transition">Today</button>
@@ -86,15 +127,15 @@
           <button id="next-day-btn" title="Next day" aria-label="Next day">›</button>
         </div>
         <div class="flex items-center justify-end">
-          <button id="theme-toggle-btn" class="btn-soft !p-2.5 leading-none" title="Toggle light / dark theme" aria-label="Toggle theme">
-            <svg id="icon-moon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-            <svg id="icon-sun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <button id="theme-toggle-btn" class="lg:hidden btn-soft !p-2.5 leading-none" title="Toggle light / dark theme" aria-label="Toggle theme">
+            <svg id="icon-moon" class="icon-moon-sync w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg id="icon-sun" class="icon-sun-sync w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
           </button>
         </div>
       </div>
 
-      <!-- Top Tab Switcher -->
-      <nav class="segmented-bar" aria-label="Main navigation">
+      <!-- Mobile Top Tab Switcher (hidden on Desktop where left sidebar is active) -->
+      <nav class="segmented-bar lg:hidden" aria-label="Main navigation">
         <button data-tab="today" class="tab-pill active inline-flex items-center justify-center gap-1.5">
           <svg class="w-4 h-4 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           <span>Today</span>
@@ -115,13 +156,13 @@
     </div>
   </header>
 
-  <main class="max-w-2xl mx-auto px-4 pt-3.5 space-y-3">
+  <main class="max-w-2xl lg:max-w-6xl mx-auto px-4 lg:px-8 pt-3.5 lg:pt-6 space-y-3 lg:space-y-5">
 
     <!-- ==================== TAB 1: TODAY ==================== -->
-    <section id="tab-today" class="space-y-3">
+    <section id="tab-today" class="today-desktop-grid space-y-3 lg:space-y-0">
 
       <!-- Compact Single-Row Add Bar (expands smoothly to full width when editing) -->
-      <div id="composer-card" class="card card-composer relative overflow-hidden p-2.5 sm:p-3 space-y-2.5">
+      <div id="composer-card" class="today-area-composer card card-composer relative overflow-hidden p-2.5 sm:p-3 space-y-2.5">
         <div id="composer-row" class="composer-row">
           <div id="chat-field-frame" class="chat-field-frame composer-field relative rounded-[1.15rem]">
             <textarea
@@ -205,7 +246,7 @@
       </div>
 
       <!-- 3 Optical Progress Rings -->
-      <div class="card px-4 pt-4 pb-3 space-y-2">
+      <div class="today-area-rings card px-4 pt-4 pb-3 lg:p-5 space-y-2 lg:space-y-3.5">
         <div class="grid grid-cols-3 gap-2.5 sm:gap-5 items-start text-center">
 
           <!-- Calories Ring -->
@@ -261,12 +302,12 @@
 
         </div>
 
-        <!-- Expandable Secondary Nutrients -->
+        <!-- Expandable Secondary Nutrients (always visible on Desktop) -->
         <div class="pt-0.5 text-center">
-          <button id="toggle-details-btn" type="button" class="text-xs font-semibold text-slate-400 hover:text-slate-700 transition">
+          <button id="toggle-details-btn" type="button" class="lg:hidden text-xs font-semibold text-slate-400 hover:text-slate-700 transition">
             More details ▾
           </button>
-          <div id="more-nutrients" class="hidden mt-2.5 pt-2.5 border-t border-slate-100 grid grid-cols-5 gap-2 text-center">
+          <div id="more-nutrients" class="hidden lg:!grid mt-2.5 lg:mt-0 pt-2.5 lg:pt-3.5 border-t border-slate-100 grid grid-cols-5 gap-2 text-center">
             <div>
               <div class="text-[11px] font-medium text-slate-400">Carbs</div>
               <div class="text-sm font-bold text-amber-600 mt-0.5"><span id="sum-carbs">0</span>g</div>
@@ -291,11 +332,11 @@
         </div>
       </div>
 
-      <!-- Single-Row Horizontal Swipeable Quick Add -->
-      <div id="quick-foods-strip" class="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1"></div>
+      <!-- Single-Row Horizontal Swipeable Quick Add (wraps cleanly on Desktop) -->
+      <div id="quick-foods-strip" class="today-area-pills flex flex-nowrap lg:flex-wrap items-center gap-2 overflow-x-auto lg:overflow-visible no-scrollbar py-0.5 -mx-1 px-1 lg:mx-0 lg:px-0"></div>
 
       <!-- Today's Log + Separated Weight Row at Bottom -->
-      <div class="space-y-2">
+      <div class="today-area-logs space-y-2">
         <div class="flex items-center justify-between px-1.5">
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Today</h2>
           <div class="flex items-center gap-3">
@@ -308,10 +349,10 @@
     </section>
 
     <!-- ==================== TAB 2: FOODS ==================== -->
-    <section id="tab-foods" class="hidden space-y-3">
+    <section id="tab-foods" class="hidden foods-desktop-grid space-y-3 lg:space-y-0">
 
       <!-- Compact Single-Row Smart AI Add Food / Meal Bar -->
-      <div id="lib-composer-card" class="card card-composer relative overflow-hidden p-2.5 sm:p-3 space-y-2.5">
+      <div id="lib-composer-card" class="foods-area-composer card card-composer relative overflow-hidden p-2.5 sm:p-3 space-y-2.5">
         <div id="lib-composer-row" class="composer-row">
           <div id="lib-field-frame" class="chat-field-frame composer-field relative rounded-[1.15rem]">
             <textarea
@@ -381,21 +422,21 @@
         </div>
       </div>
 
-      <div class="space-y-2">
+      <div class="foods-area-controls space-y-2">
         <div class="flex items-center gap-2">
           <input id="food-search" type="search" class="input-clean flex-1 min-w-0 !py-2 !bg-white shadow-xs" placeholder="Search foods..." />
           <button id="new-food-btn" type="button" class="btn-soft h-[38px] !px-3 text-xs shrink-0">+ Food</button>
           <button id="new-meal-btn" type="button" class="btn-soft h-[38px] !px-3 text-xs shrink-0">+ Meal</button>
         </div>
-        <div id="food-category-strip" class="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1"></div>
+        <div id="food-category-strip" class="flex flex-nowrap lg:flex-wrap items-center gap-1.5 overflow-x-auto lg:overflow-visible no-scrollbar py-0.5 -mx-1 px-1 lg:mx-0 lg:px-0"></div>
       </div>
 
-      <div id="meals-section" class="space-y-2 hidden">
+      <div id="meals-section" class="foods-area-meals space-y-2 hidden">
         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1.5">Meals</h3>
         <div id="meals-list" class="card divide-y divide-slate-100 overflow-hidden"></div>
       </div>
 
-      <div class="space-y-2">
+      <div class="foods-area-library space-y-2">
         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1.5">Food Library · per 100 g</h3>
         <div id="foods-list" class="space-y-3.5"></div>
       </div>
@@ -473,8 +514,9 @@
         </div>
       </div>
 
-      <!-- Quantitative Signal Curves: Calories -> Protein -> Weight -->
-      <div class="card p-5 space-y-3">
+      <!-- Quantitative Signal Curves: 2-Column Desktop Grid -->
+      <div class="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-5">
+      <div class="card p-5 space-y-3 lg:col-span-2">
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-sm font-semibold text-slate-900">Calories</h3>
           <div class="flex items-center gap-3 text-[11px] mono-data text-slate-400">
@@ -506,7 +548,8 @@
             <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-0.5 bg-emerald-600"></span>Trend</span>
           </div>
         </div>
-        <div class="h-44"><canvas id="weight-chart"></canvas></div>
+        <div class="h-44 lg:h-52"><canvas id="weight-chart"></canvas></div>
+      </div>
       </div>
 
       <!-- Optional Weekly Breakdown (tucked away cleanly) -->
@@ -529,7 +572,7 @@
     </section>
 
     <!-- ==================== TAB 4: GOALS ==================== -->
-    <section id="tab-goals" class="hidden space-y-4">
+    <section id="tab-goals" class="hidden space-y-4 lg:max-w-2xl">
       <div class="card p-6 space-y-5">
         <h2 class="text-base font-bold text-slate-900">Daily Goals</h2>
         <form id="goals-form" class="space-y-4 text-xs">
@@ -586,6 +629,8 @@
     </section>
 
   </main>
+    </div>
+  </div>
 
   <!-- ==================== MODALS ==================== -->
 

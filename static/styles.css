@@ -1183,4 +1183,92 @@ html[data-theme="dark"] .cat-pill.active {
   box-shadow: 0 2px 10px rgba(14, 165, 233, 0.28);
 }
 
+/* ==================== DESKTOP SHELL, SIDEBAR & 2-COLUMN DASHBOARDS (>= 1024px) ==================== */
+@media (min-width: 1024px) {
+  body {
+    padding-bottom: 2.5rem;
+  }
+
+  .app-shell {
+    display: flex;
+    min-height: 100vh;
+    align-items: flex-start;
+  }
+
+  .desktop-sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    width: 232px;
+    flex-shrink: 0;
+    flex-direction: column;
+    padding: 1.15rem 0.9rem 1.15rem;
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border-right: 1px solid rgba(30, 64, 175, 0.09);
+    z-index: 35;
+  }
+
+  html[data-theme="dark"] .desktop-sidebar {
+    background: rgba(15, 23, 42, 0.78);
+    border-right-color: rgba(148, 197, 255, 0.12);
+  }
+
+  .sidebar-nav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.62rem 0.85rem !important;
+    border-radius: 0.9rem !important;
+    font-size: 0.86rem !important;
+    text-align: left;
+  }
+
+  .sidebar-nav-btn:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.65);
+  }
+
+  html[data-theme="dark"] .sidebar-nav-btn:hover:not(.active) {
+    background: rgba(148, 197, 255, 0.08);
+  }
+
+  .today-desktop-grid:not(.hidden) {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(350px, 5fr);
+    grid-template-areas:
+      "composer rings"
+      "pills    rings"
+      "logs     rings";
+    grid-template-rows: auto auto 1fr;
+    gap: 1rem 1.5rem;
+    align-items: start;
+  }
+
+  .today-area-composer { grid-area: composer; }
+  .today-area-pills    { grid-area: pills; }
+  .today-area-logs     { grid-area: logs; }
+  .today-area-rings    { grid-area: rings; position: sticky; top: 4.9rem; }
+
+  .foods-desktop-grid:not(.hidden) {
+    display: grid;
+    grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr);
+    grid-template-areas:
+      "fcomposer flibrary"
+      "fcontrols flibrary"
+      "fmeals    flibrary"
+      ".         flibrary";
+    grid-template-rows: auto auto auto 1fr;
+    gap: 1rem 1.5rem;
+    align-items: start;
+  }
+
+  .foods-area-composer { grid-area: fcomposer; }
+  .foods-area-controls { grid-area: fcontrols; }
+  .foods-area-meals    { grid-area: fmeals; }
+  .foods-area-library  { grid-area: flibrary; }
+}
+
 

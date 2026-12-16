@@ -155,8 +155,8 @@ function bindEvents() {
     }
   });
 
-  // Theme toggle
-  document.getElementById("theme-toggle-btn").addEventListener("click", () => {
+  // Theme toggle (mobile header + desktop sidebar)
+  const toggleTheme = () => {
     const isDark = document.documentElement.getAttribute("data-theme") === "dark";
     const next = isDark ? "light" : "dark";
     if (next === "dark") {
@@ -167,7 +167,10 @@ function bindEvents() {
     localStorage.setItem("ft_theme", next);
     syncThemeIcons();
     if (state.activeTab === "trends") loadAnalytics();
-  });
+  };
+  document.getElementById("theme-toggle-btn").addEventListener("click", toggleTheme);
+  const desktopThemeBtn = document.getElementById("desktop-theme-toggle-btn");
+  if (desktopThemeBtn) desktopThemeBtn.addEventListener("click", toggleTheme);
 
   // Top Segmented Tabs
   document.querySelectorAll(".tab-pill").forEach((btn) => {
@@ -3443,12 +3446,8 @@ function isDarkTheme() {
 
 function syncThemeIcons() {
   const dark = isDarkTheme();
-  const moon = document.getElementById("icon-moon");
-  const sun = document.getElementById("icon-sun");
-  if (moon && sun) {
-    moon.classList.toggle("hidden", dark);
-    sun.classList.toggle("hidden", !dark);
-  }
+  document.querySelectorAll(".icon-moon-sync").forEach((el) => el.classList.toggle("hidden", dark));
+  document.querySelectorAll(".icon-sun-sync").forEach((el) => el.classList.toggle("hidden", !dark));
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", dark ? "#0f172a" : "#e6eef9");
 }

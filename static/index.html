@@ -298,21 +298,44 @@
     <!-- ==================== TAB 2: FOODS ==================== -->
     <section id="tab-foods" class="hidden space-y-5">
 
-      <!-- Unified Smart AI Add Food / Meal Box -->
-      <div class="card p-5 space-y-3.5">
-        <textarea
-          id="library-chat-input"
-          rows="2"
-          class="input-clean w-full resize-none text-center sm:text-left"
-          placeholder="Describe a food or meal to add..."
-        ></textarea>
+      <!-- Unified Smart AI Add Food / Meal Box (streamlined with Today) -->
+      <div class="card card-composer relative overflow-hidden p-5 space-y-3.5">
+        <div id="lib-field-frame" class="chat-field-frame relative rounded-[1.05rem]">
+          <textarea
+            id="library-chat-input"
+            rows="2"
+            class="input-clean w-full resize-none text-center sm:text-left block relative z-10"
+            placeholder="Describe a food or meal to add..."
+          ></textarea>
+          <div id="lib-status-overlay" class="field-aurora-overlay hidden absolute inset-[1.5px] rounded-[0.95rem] overflow-hidden flex items-center justify-center pointer-events-none z-20">
+            <canvas id="lib-fluid-canvas" class="absolute inset-0 w-full h-full"></canvas>
+            <span class="relative z-10 field-status-text">Analyzing</span>
+          </div>
+        </div>
 
         <div class="flex items-center justify-center gap-2.5">
-          <button id="library-parse-btn" type="button" class="btn-accent text-sm">
+          <button id="lib-voice-btn" type="button" class="btn-soft inline-flex items-center justify-center gap-2 min-w-[46px] h-[44px] !px-3.5" title="Voice input" aria-label="Voice input">
+            <svg id="lib-voice-icon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            <span id="lib-voice-label" class="hidden text-xs font-mono font-semibold"></span>
+          </button>
+          <button id="library-parse-btn" type="button" class="btn-accent h-[44px] px-8 text-sm">
             <span id="library-parse-btn-text">Add</span>
           </button>
-          <button id="new-food-btn" type="button" class="btn-soft text-xs">+ Food</button>
-          <button id="new-meal-btn" type="button" class="btn-soft text-xs">+ Meal</button>
+          <button id="new-food-btn" type="button" class="btn-soft h-[44px] text-xs">+ Food</button>
+          <button id="new-meal-btn" type="button" class="btn-soft h-[44px] text-xs">+ Meal</button>
+        </div>
+
+        <!-- Smooth Expanding Placeholder -->
+        <div id="lib-parsed-placeholder" class="collapsible-panel">
+          <div class="pt-3 border-t border-slate-100">
+            <div class="preview-placeholder-card relative overflow-hidden rounded-2xl p-4 h-[76px] flex items-center justify-between">
+              <div class="relative z-10 space-y-2.5 w-1/2">
+                <div class="h-2.5 w-3/4 rounded-full bg-slate-500/15"></div>
+                <div class="h-2 w-1/2 rounded-full bg-slate-500/10"></div>
+              </div>
+              <div class="relative z-10 h-3.5 w-16 rounded-full bg-slate-500/15"></div>
+            </div>
+          </div>
         </div>
 
         <!-- Library Confirmation Preview -->

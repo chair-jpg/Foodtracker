@@ -259,12 +259,21 @@ function bindEvents() {
   document.getElementById("food-form").addEventListener("submit", submitFoodForm);
   document.getElementById("autofill-btn").addEventListener("click", handleAutofillFood);
   document.getElementById("library-parse-btn").addEventListener("click", handleLibraryParse);
+  document.getElementById("lib-voice-btn").addEventListener("click", toggleLibraryVoice);
   document.getElementById("library-chat-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) handleLibraryParse();
   });
+  document.getElementById("library-chat-input").addEventListener("input", () => {
+    const inp = document.getElementById("library-chat-input");
+    if (inp.placeholder !== "Describe a food or meal to add...") {
+      inp.placeholder = "Describe a food or meal to add...";
+    }
+    if (!inp.value.trim() && !state.libraryDraft) syncLibraryAddLabel();
+  });
   document.getElementById("library-cancel-btn").addEventListener("click", () => {
     state.libraryDraft = null;
-    document.getElementById("library-parsed-preview").classList.add("hidden");
+    syncLibraryAddLabel();
+    collapseEl("library-parsed-preview");
   });
   document.getElementById("library-confirm-btn").addEventListener("click", confirmLibraryDraft);
   document.getElementById("salt-converter").addEventListener("input", (e) => {
@@ -1114,9 +1123,9 @@ function stopFluidCanvas() {
   _fluidAnimId = null;
 }
 
-function startFluidCanvas() {
+function startFluidCanvas(canvasId = "fluid-canvas") {
   stopFluidCanvas();
-  const canvas = document.getElementById("fluid-canvas");
+  const canvas = document.getElementById(canvasId);
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1510,8 +1519,8 @@ window.removeDraftIndices = function (indices) {
   renderParsedDraft();
 };
 
-function collapseParsedPreview() {
-  const wrap = document.getElementById("parsed-preview");
+function collapseEl(id) {
+  const wrap = document.getElementById(id);
   if (!wrap || wrap.classList.contains("hidden")) return;
   wrap.style.maxHeight = `${wrap.scrollHeight}px`;
   void wrap.offsetHeight;
@@ -1521,6 +1530,10 @@ function collapseParsedPreview() {
     wrap.classList.remove("preview-collapsing");
     wrap.style.maxHeight = "";
   }, 440);
+}
+
+function collapseParsedPreview() {
+  collapseEl("parsed-preview");
 }
 
 async function confirmParsedItems() {
@@ -1793,16 +1806,146 @@ async function submitQuickLog(e) {
   }
 }
 
-// ---------- Unified AI Add Food / Meal ----------
+// ---------- Unified AI Add Food / Meal (streamlined with Today) ----------
+let _libMediaRecorder = null;
+let _libAudioChunks = [];
+let _libRecTimer = null;
+let _libRecSeconds = 0;
+
+function syncLibraryAddLabel() {
+  const txt = document.getElementById("library-parse-btn-text");
+  if (!txt) return;
+  txt.textContent = state.libraryDraft ? "Correct" : "Add";
+}
+
+function setLibraryFieldBusy(busy) {
+  const frame = document.getElementById("lib-field-frame");
+  const input = document.getElementById("library-chat-input");
+  const overlay = document.getElementById("lib-status-overlay");
+  const placeholder = document.getElementById("lib-parsed-placeholder");
+  if (busy) {
+    if (frame) frame.classList.add("is-busy");
+    if (input) input.classList.add("field-whoosh");
+    if (overlay) overlay.classList.remove("hidden");
+    if (placeholder) placeholder.classList.add("is-open");
+    startFluidCanvas("lib-fluid-canvas");
+  } else {
+    stopFluidCanvas();
+    if (frame) frame.classList.remove("is-busy");
+    if (input) input.classList.remove("field-whoosh");
+    if (overlay) overlay.classList.add("hidden");
+    if (placeholder) placeholder.classList.remove("is-open");
+  }
+}
+
+async function toggleLibraryVoice() {
+  const btn = document.getElementById("lib-voice-btn");
+  const label = document.getElementById("lib-voice-label");
+  const chatInput = document.getElementById("library-chat-input");
+
+  if (_libMediaRecorder && _libMediaRecorder.state === "recording") {
+    _libMediaRecorder.stop();
+    return;
+  }
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return showToast("Voice recording not supported in this browser", true);
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac"];
+    const mimeType = preferredTypes.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+    _libMediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    _libAudioChunks = [];
+    _libRecSeconds = 0;
+
+    _libMediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) _libAudioChunks.push(e.data);
+    };
+
+    _libMediaRecorder.onstop = async () => {
+      clearInterval(_libRecTimer);
+      stream.getTracks().forEach((t) => t.stop());
+      btn.classList.remove("voice-recording");
+      label.textContent = "";
+      label.classList.add("hidden");
+      btn.disabled = true;
+      document.getElementById("library-parsed-preview").classList.add("hidden");
+      setLibraryFieldBusy(true);
+
+      try {
+        const finalMime = _libMediaRecorder.mimeType || mimeType || "audio/mp4";
+        const blob = new Blob(_libAudioChunks, { type: finalMime });
+        if (blob.size < 200) {
+          showToast("Recording too short", true);
+          return;
+        }
+        const b64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+        const tRes = await api("/api/transcribe-audio", {
+          method: "POST",
+          body: JSON.stringify({ audio_base64: b64, mime_type: finalMime }),
+        });
+        const transcript = ((tRes && tRes.transcript) || "").trim();
+        if (!transcript) {
+          showToast("Didn't catch anything — try again", true);
+          return;
+        }
+        chatInput.value = transcript;
+        const parsed = await api("/api/library/parse", {
+          method: "POST",
+          body: JSON.stringify({ text: transcript }),
+        });
+        state.libraryDraft = parsed;
+        renderLibraryDraft();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        setLibraryFieldBusy(false);
+      }
+    };
+
+    _libMediaRecorder.start();
+    btn.classList.add("voice-recording");
+    label.classList.remove("hidden");
+    label.textContent = "0:00";
+    _libRecTimer = setInterval(() => {
+      _libRecSeconds += 1;
+      const m = Math.floor(_libRecSeconds / 60);
+      const s = String(_libRecSeconds % 60).padStart(2, "0");
+      label.textContent = `${m}:${s}`;
+      if (_libRecSeconds >= 45 && _libMediaRecorder && _libMediaRecorder.state === "recording") {
+        _libMediaRecorder.stop();
+      }
+    }, 1000);
+  } catch (err) {
+    showToast("Microphone permission denied", true);
+  }
+}
+
 async function handleLibraryParse() {
   const input = document.getElementById("library-chat-input");
   const text = input.value.trim();
-  if (!text) return;
+  if (!text) {
+    input.placeholder = "Describe a food or meal to add…";
+    input.classList.remove("input-shake");
+    void input.offsetWidth;
+    input.classList.add("input-shake");
+    input.focus();
+    setTimeout(() => input.classList.remove("input-shake"), 450);
+    return;
+  }
 
   const btn = document.getElementById("library-parse-btn");
-  const btnText = document.getElementById("library-parse-btn-text");
   btn.disabled = true;
-  btnText.textContent = "Adding…";
+  document.getElementById("library-parsed-preview").classList.add("hidden");
+  setLibraryFieldBusy(true);
 
   try {
     const res = await api("/api/library/parse", {
@@ -1815,7 +1958,7 @@ async function handleLibraryParse() {
     showToast(err.message, true);
   } finally {
     btn.disabled = false;
-    btnText.textContent = "Add";
+    setLibraryFieldBusy(false);
   }
 }
 
@@ -1823,6 +1966,7 @@ function renderLibraryDraft() {
   const draft = state.libraryDraft;
   const wrap = document.getElementById("library-parsed-preview");
   const body = document.getElementById("library-parsed-body");
+  syncLibraryAddLabel();
   if (!draft) {
     wrap.classList.add("hidden");
     return;
@@ -1987,8 +2131,9 @@ async function confirmLibraryDraft() {
       showToast("Food saved");
     }
     state.libraryDraft = null;
+    syncLibraryAddLabel();
     document.getElementById("library-chat-input").value = "";
-    document.getElementById("library-parsed-preview").classList.add("hidden");
+    collapseEl("library-parsed-preview");
     await Promise.all([loadFoods(document.getElementById("food-search").value), loadMeals(), loadDay()]);
   } catch (err) {
     showToast(err.message, true);
@@ -2015,31 +2160,39 @@ function renderFoodsList() {
     .map((f) => {
       const expanded = state.expandedFoodId === f.id;
       return `
-        <div class="log-row px-4 py-3.5" onclick="toggleFoodExpand(${f.id})">
-          <div class="flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(f.name)}</div>
-              <div class="text-xs font-medium text-slate-400 mt-0.5">${Math.round(f.kcal_per_100g)} kcal · <span class="text-indigo-500 font-semibold">${f.protein_per_100g}g P</span></div>
+        <div data-row-key="food-${f.id}" class="swipe-item">
+          <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteFood(${f.id}, true)" onclick="event.stopPropagation(); deleteFood(${f.id}, true)">Delete</button>
+          <div class="swipe-content log-row px-4 py-3.5" onclick="toggleFoodExpand(${f.id}, this)">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(f.name)}</div>
+                <div class="text-xs font-medium text-slate-400 mt-0.5">${Math.round(f.kcal_per_100g)} kcal · <span class="text-indigo-500 font-semibold">${f.protein_per_100g}g P</span></div>
+              </div>
+              <button onclick="event.stopPropagation(); openQuickLogModal(${f.id})" class="pill-quick shrink-0">+ Add</button>
             </div>
-            <button onclick="event.stopPropagation(); openQuickLogModal(${f.id})" class="pill-quick shrink-0">+ Add</button>
+            ${
+              expanded
+                ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
+                    <div class="font-medium">C ${f.carbs_per_100g}g · F ${f.fat_per_100g}g · Default ${f.default_serving_g}g</div>
+                    <div class="grid grid-cols-2 gap-2.5 w-full mt-1">
+                      <button onclick="openFoodModal(${f.id})" class="btn-soft row-action-btn w-full">Edit</button>
+                      <button onclick="deleteFood(${f.id}, true)" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>
+                    </div>
+                  </div>`
+                : ""
+            }
           </div>
-          ${
-            expanded
-              ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
-                  <div class="font-medium">C ${f.carbs_per_100g}g · F ${f.fat_per_100g}g · Default ${f.default_serving_g}g</div>
-                  <div class="grid grid-cols-2 gap-2.5 w-full mt-1">
-                    <button onclick="openFoodModal(${f.id})" class="btn-soft row-action-btn w-full">Edit</button>
-                    <button onclick="deleteFood(${f.id})" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>
-                  </div>
-                </div>`
-              : ""
-          }
         </div>`;
     })
     .join("");
+  attachSwipeHandlers(list);
 }
 
-window.toggleFoodExpand = function (id) {
+window.toggleFoodExpand = function (id, el = null) {
+  if ((el && el.dataset.swipeOpen === "1") || _openSwipeEl) {
+    closeOpenSwipe();
+    return;
+  }
   state.expandedFoodId = state.expandedFoodId === id ? null : id;
   renderFoodsList();
 };
@@ -2142,13 +2295,20 @@ async function submitFoodForm(e) {
   }
 }
 
-window.deleteFood = async function (id) {
-  if (!confirm("Delete this food?")) return;
+window.deleteFood = async function (id, skipConfirm = false) {
+  if (!skipConfirm && !confirm("Delete this food?")) return;
+  const prev = [...state.foods];
+  animateRowExit(`food-${id}`, () => {
+    state.foods = state.foods.filter((x) => x.id !== id);
+    state.expandedFoodId = null;
+    renderFoodsList();
+  });
   try {
     await api(`/api/foods/${id}`, { method: "DELETE" });
-    state.expandedFoodId = null;
-    await Promise.all([loadFoods(document.getElementById("food-search").value), loadDay()]);
+    loadDay();
   } catch (err) {
+    state.foods = prev;
+    renderFoodsList();
     showToast(err.message, true);
   }
 };
@@ -2176,31 +2336,39 @@ function renderMealsList() {
       const expanded = state.expandedMealId === m.id;
       const summary = m.items.map((it) => `${it.grams}g ${escapeHtml(it.food_name)}`).join(" · ");
       return `
-        <div class="log-row px-4 py-3.5" onclick="toggleMealExpand(${m.id})">
-          <div class="flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(m.name)}</div>
-              <div class="text-xs font-medium text-slate-400 mt-0.5">${Math.round(m.total_kcal)} kcal · <span class="text-indigo-500 font-semibold">${Math.round(m.total_protein_g)}g P</span></div>
+        <div data-row-key="meal-${m.id}" class="swipe-item">
+          <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteMeal(${m.id}, true)" onclick="event.stopPropagation(); deleteMeal(${m.id}, true)">Delete</button>
+          <div class="swipe-content log-row px-4 py-3.5" onclick="toggleMealExpand(${m.id}, this)">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(m.name)}</div>
+                <div class="text-xs font-medium text-slate-400 mt-0.5">${Math.round(m.total_kcal)} kcal · <span class="text-indigo-500 font-semibold">${Math.round(m.total_protein_g)}g P</span></div>
+              </div>
+              <button onclick="event.stopPropagation(); logMealTemplate(${m.id}, this)" class="pill-quick shrink-0">+ Add</button>
             </div>
-            <button onclick="event.stopPropagation(); logMealTemplate(${m.id})" class="pill-quick shrink-0">+ Add</button>
+            ${
+              expanded
+                ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
+                    <div class="font-medium">${summary}</div>
+                    <div class="grid grid-cols-2 gap-2.5 w-full mt-1">
+                      <button onclick="openMealModal(${m.id})" class="btn-soft row-action-btn w-full">Edit</button>
+                      <button onclick="deleteMeal(${m.id}, true)" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>
+                    </div>
+                  </div>`
+                : ""
+            }
           </div>
-          ${
-            expanded
-              ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
-                  <div class="font-medium">${summary}</div>
-                  <div class="grid grid-cols-2 gap-2.5 w-full mt-1">
-                    <button onclick="openMealModal(${m.id})" class="btn-soft row-action-btn w-full">Edit</button>
-                    <button onclick="deleteMeal(${m.id})" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>
-                  </div>
-                </div>`
-              : ""
-          }
         </div>`;
     })
     .join("");
+  attachSwipeHandlers(el);
 }
 
-window.toggleMealExpand = function (id) {
+window.toggleMealExpand = function (id, el = null) {
+  if ((el && el.dataset.swipeOpen === "1") || _openSwipeEl) {
+    closeOpenSwipe();
+    return;
+  }
   state.expandedMealId = state.expandedMealId === id ? null : id;
   renderMealsList();
 };
@@ -2259,13 +2427,20 @@ window.logMealTemplate = async function (id, btnEl = null) {
   }
 };
 
-window.deleteMeal = async function (id) {
-  if (!confirm("Delete this meal?")) return;
+window.deleteMeal = async function (id, skipConfirm = false) {
+  if (!skipConfirm && !confirm("Delete this meal?")) return;
+  const prev = [...state.meals];
+  animateRowExit(`meal-${id}`, () => {
+    state.meals = state.meals.filter((x) => x.id !== id);
+    state.expandedMealId = null;
+    renderMealsList();
+  });
   try {
     await api(`/api/meals/${id}`, { method: "DELETE" });
-    state.expandedMealId = null;
-    await Promise.all([loadMeals(), loadDay()]);
+    loadDay();
   } catch (err) {
+    state.meals = prev;
+    renderMealsList();
     showToast(err.message, true);
   }
 };

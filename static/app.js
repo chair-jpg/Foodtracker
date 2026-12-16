@@ -249,6 +249,21 @@ function bindEvents() {
     abortActiveParse();
     _parseSeq++;
     inp.value = "";
+    resetTextareaHeight(inp);
+    state.parsedDraft = null;
+    syncAddButtonLabel();
+    syncChatClearBtn();
+    setComposerState("idle");
+    const parseBtn = document.getElementById("parse-btn");
+    if (parseBtn) parseBtn.disabled = false;
+    collapseParsedPreview();
+    inp.focus();
+  });
+  document.getElementById("chat-clear-btn").addEventListener("click", () => {
+    const inp = document.getElementById("chat-input");
+    abortActiveParse();
+    _parseSeq++;
+    inp.value = "";
     state.parsedDraft = null;
     syncAddButtonLabel();
     syncChatClearBtn();
@@ -260,9 +275,10 @@ function bindEvents() {
   });
   document.getElementById("chat-input").addEventListener("input", () => {
     const inp = document.getElementById("chat-input");
-    if (inp.placeholder !== "What did you eat? (or log your weight)") {
-      inp.placeholder = "What did you eat? (or log your weight)";
+    if (inp.placeholder !== "What did you eat?") {
+      inp.placeholder = "What did you eat?";
     }
+    autoGrowTextarea(inp);
     const parseBtn = document.getElementById("parse-btn");
     if (parseBtn && parseBtn.disabled && inp.value.trim()) {
       parseBtn.disabled = false;
@@ -298,6 +314,21 @@ function bindEvents() {
     abortActiveLibraryParse();
     _libParseSeq++;
     inp.value = "";
+    resetTextareaHeight(inp);
+    state.libraryDraft = null;
+    syncLibraryAddLabel();
+    syncLibraryClearBtn();
+    setLibraryComposerState("idle");
+    const libBtn = document.getElementById("library-parse-btn");
+    if (libBtn) libBtn.disabled = false;
+    collapseEl("library-parsed-preview");
+    inp.focus();
+  });
+  document.getElementById("lib-clear-btn").addEventListener("click", () => {
+    const inp = document.getElementById("library-chat-input");
+    abortActiveLibraryParse();
+    _libParseSeq++;
+    inp.value = "";
     state.libraryDraft = null;
     syncLibraryAddLabel();
     syncLibraryClearBtn();
@@ -309,9 +340,10 @@ function bindEvents() {
   });
   document.getElementById("library-chat-input").addEventListener("input", () => {
     const inp = document.getElementById("library-chat-input");
-    if (inp.placeholder !== "Describe a food or meal to add...") {
-      inp.placeholder = "Describe a food or meal to add...";
+    if (inp.placeholder !== "Add food or meal...") {
+      inp.placeholder = "Add food or meal...";
     }
+    autoGrowTextarea(inp);
     const libBtn = document.getElementById("library-parse-btn");
     if (libBtn && libBtn.disabled && inp.value.trim()) {
       libBtn.disabled = false;
@@ -562,7 +594,7 @@ function renderDay(data) {
         return `
           <div data-row-key="${entry.key}" class="swipe-item ${isFresh ? "row-enter" : ""}">
             <button type="button" class="swipe-delete-bg" onclick='event.stopPropagation(); deleteLogGroup(${idsJson}, "${entry.key}")'>Delete</button>
-            <div class="swipe-content log-row px-4 py-3.5" onclick="handleRowClick('${entry.key}', this)">
+            <div class="swipe-content log-row px-4 py-2.5" onclick="handleRowClick('${entry.key}', this)">
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
@@ -613,7 +645,7 @@ function renderDay(data) {
       return `
         <div data-row-key="log-${item.id}" class="swipe-item ${isFresh ? "row-enter" : ""}">
           <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteLog(${item.id})">Delete</button>
-          <div class="swipe-content log-row px-4 py-3.5" onclick="handleRowClick(${item.id}, this)">
+          <div class="swipe-content log-row px-4 py-2.5" onclick="handleRowClick(${item.id}, this)">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(item.food_name)}</div>
@@ -650,7 +682,7 @@ function renderDay(data) {
     waterRowHtml = `
       <div data-row-key="water" class="swipe-item ${hasLogs ? "border-t-2 border-sky-100/90" : ""}">
         <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteDayWater()">Delete</button>
-        <div class="swipe-content water-row px-4 py-3.5" onclick="handleRowClick('water', this)">
+        <div class="swipe-content water-row px-4 py-2.5" onclick="handleRowClick('water', this)">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <svg class="w-4 h-4 text-cyan-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
@@ -676,7 +708,7 @@ function renderDay(data) {
     weightRowHtml = `
       <div data-row-key="weight" class="swipe-item ${hasLogs && !hasWater ? "border-t-2 border-emerald-100/90" : ""}">
         <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteDayWeight()">Delete</button>
-        <div class="swipe-content weight-row px-4 py-3.5" onclick="handleRowClick('weight', this)">
+        <div class="swipe-content weight-row px-4 py-2.5" onclick="handleRowClick('weight', this)">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <svg class="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 10a4 4 0 0 1 8 0"/><path d="M12 10l2-2"/></svg>
@@ -1245,8 +1277,8 @@ function startFluidCanvas(canvasId = "fluid-canvas") {
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = Math.max(240, canvas.clientWidth || 320);
-  const h = Math.max(60, canvas.clientHeight || 72);
+  const w = Math.max(180, canvas.clientWidth || 220);
+  const h = Math.max(38, canvas.clientHeight || 42);
   canvas.width = w * dpr;
   canvas.height = h * dpr;
   ctx.scale(dpr, dpr);
@@ -1360,6 +1392,35 @@ function blobToDataUrl(blob) {
   });
 }
 
+function autoGrowTextarea(el) {
+  if (!el) return;
+  el.style.height = "auto";
+  const maxH = 120;
+  const next = Math.min(maxH, Math.max(42, el.scrollHeight));
+  el.style.height = `${next}px`;
+  el.style.overflowY = el.scrollHeight > maxH ? "auto" : "hidden";
+}
+
+function resetTextareaHeight(el) {
+  if (!el) return;
+  el.style.height = "";
+  el.style.overflowY = "hidden";
+}
+
+function syncChatClearBtn() {
+  const inp = document.getElementById("chat-input");
+  const btn = document.getElementById("chat-clear-btn");
+  if (!inp || !btn) return;
+  btn.classList.toggle("hidden", !inp.value.length);
+}
+
+function syncLibraryClearBtn() {
+  const inp = document.getElementById("library-chat-input");
+  const btn = document.getElementById("lib-clear-btn");
+  if (!inp || !btn) return;
+  btn.classList.toggle("hidden", !inp.value.length);
+}
+
 function syncChatClearBtn() {
   const inp = document.getElementById("chat-input");
   const btn = document.getElementById("chat-clear-btn");
@@ -1376,6 +1437,7 @@ function syncLibraryClearBtn() {
 
 function revealTranscriptInInput(el, text) {
   el.value = text;
+  autoGrowTextarea(el);
   el.classList.remove("transcript-reveal");
   void el.offsetWidth;
   el.classList.add("transcript-reveal");
@@ -1561,7 +1623,7 @@ async function handleParseFood() {
   const input = document.getElementById("chat-input");
   const text = input.value.trim();
   if (!text) {
-    input.placeholder = "Type or tap the mic to tell me what you ate…";
+    input.placeholder = "Type or tap the mic…";
     input.classList.remove("input-shake");
     void input.offsetWidth; // restart animation
     input.classList.add("input-shake");
@@ -1783,7 +1845,10 @@ async function confirmParsedItems() {
   // Step 1: Smoothly collapse preview card (440ms)
   state.parsedDraft = null;
   syncAddButtonLabel();
-  document.getElementById("chat-input").value = "";
+  const chatEl = document.getElementById("chat-input");
+  chatEl.value = "";
+  resetTextareaHeight(chatEl);
+  syncChatClearBtn();
   syncChatClearBtn();
   collapseParsedPreview();
 
@@ -2225,7 +2290,7 @@ async function handleLibraryParse() {
   const input = document.getElementById("library-chat-input");
   const text = input.value.trim();
   if (!text) {
-    input.placeholder = "Describe a food or meal to add…";
+    input.placeholder = "Type or tap the mic…";
     input.classList.remove("input-shake");
     void input.offsetWidth;
     input.classList.add("input-shake");
@@ -2406,7 +2471,10 @@ async function confirmLibraryDraft() {
     }
     state.libraryDraft = null;
     syncLibraryAddLabel();
-    document.getElementById("library-chat-input").value = "";
+    const libEl = document.getElementById("library-chat-input");
+    libEl.value = "";
+    resetTextareaHeight(libEl);
+    syncLibraryClearBtn();
     syncLibraryClearBtn();
     collapseEl("library-parsed-preview");
     await Promise.all([loadFoods(document.getElementById("food-search").value), loadMeals(), loadDay()]);

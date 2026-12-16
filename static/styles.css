@@ -115,8 +115,8 @@ button {
 
 .date-capsule button {
   color: var(--ink-muted);
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 9999px;
   display: inline-flex;
   align-items: center;
@@ -184,7 +184,7 @@ button {
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--ink-muted);
-  padding: 0.48rem 0.5rem;
+  padding: 0.42rem 0.45rem;
   border-radius: 9999px;
   transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   letter-spacing: 0.01em;
@@ -216,6 +216,15 @@ button {
   font-size: 0.93rem;
   outline: none;
   transition: all 0.18s ease;
+}
+
+.composer-input {
+  min-height: 42px;
+  max-height: 120px;
+  border-radius: 1.05rem;
+  padding: 0.56rem 2.1rem 0.56rem 0.9rem;
+  line-height: 1.35;
+  overflow-y: hidden;
 }
 
 .input-clean::placeholder {
@@ -377,8 +386,8 @@ button {
 
 .field-clear-btn {
   position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
+  top: 9px;
+  right: 8px;
   z-index: 15;
   width: 24px;
   height: 24px;

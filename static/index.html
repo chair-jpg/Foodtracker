@@ -72,7 +72,7 @@
 
   <!-- Sticky Top Header: Centered Big Date + Theme Toggle -->
   <header class="sticky top-0 z-30 bg-[#e6eef9]/82 backdrop-blur-xl border-b border-blue-900/[0.08]">
-    <div class="max-w-2xl mx-auto px-4 pt-3 pb-3 space-y-3">
+    <div class="max-w-2xl mx-auto px-4 pt-2 pb-2.5 space-y-2">
       <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <div class="flex items-center justify-start">
           <button id="today-jump-btn" class="hidden px-3 py-1.5 rounded-full text-xs font-semibold bg-cyan-50 text-cyan-700 hover:bg-cyan-100 border border-cyan-200/60 transition">Today</button>
@@ -115,34 +115,33 @@
     </div>
   </header>
 
-  <main class="max-w-2xl mx-auto px-4 pt-5 space-y-5">
+  <main class="max-w-2xl mx-auto px-4 pt-3.5 space-y-3">
 
     <!-- ==================== TAB 1: TODAY ==================== -->
-    <section id="tab-today" class="space-y-5">
+    <section id="tab-today" class="space-y-3">
 
-      <!-- Clean Centered Add Box (Top) -->
-      <div id="composer-card" class="card card-composer relative overflow-hidden p-5 space-y-3.5">
-        <div id="chat-field-frame" class="chat-field-frame relative rounded-[1.05rem]">
-          <textarea
-            id="chat-input"
-            rows="2"
-            class="input-clean w-full resize-none text-center sm:text-left block relative z-10 !pr-9"
-            placeholder="What did you eat? (or log your weight)"
-          ></textarea>
-          <button id="chat-clear-btn" type="button" class="field-clear-btn hidden" title="Clear text" aria-label="Clear text">✕</button>
-          <div id="field-status-overlay" class="field-aurora-overlay hidden absolute inset-[1.5px] rounded-[0.95rem] overflow-hidden flex items-center justify-center pointer-events-none z-20">
-            <canvas id="fluid-canvas" class="absolute inset-0 w-full h-full"></canvas>
-            <span id="field-status-label" class="relative z-10 field-status-text">Analyzing</span>
+      <!-- Compact Single-Row Add Bar (Top) -->
+      <div id="composer-card" class="card card-composer relative overflow-hidden p-2.5 sm:p-3 space-y-2.5">
+        <div class="flex items-end gap-2">
+          <div id="chat-field-frame" class="chat-field-frame relative rounded-[1.15rem] flex-1 min-w-0">
+            <textarea
+              id="chat-input"
+              rows="1"
+              class="input-clean composer-input w-full resize-none text-left block relative z-10"
+              placeholder="What did you eat?"
+            ></textarea>
+            <button id="chat-clear-btn" type="button" class="field-clear-btn hidden" title="Clear text" aria-label="Clear text">✕</button>
+            <div id="field-status-overlay" class="field-aurora-overlay hidden absolute inset-[1.5px] rounded-[1.05rem] overflow-hidden flex items-center justify-center pointer-events-none z-20">
+              <canvas id="fluid-canvas" class="absolute inset-0 w-full h-full"></canvas>
+              <span id="field-status-label" class="relative z-10 field-status-text">Transcribing</span>
+            </div>
           </div>
-        </div>
-
-        <div class="flex items-center justify-center gap-3">
-          <button id="voice-rec-btn" type="button" class="btn-soft inline-flex items-center justify-center gap-2 min-w-[46px] h-[44px] !px-3.5" title="Voice input" aria-label="Voice input">
+          <button id="voice-rec-btn" type="button" class="btn-soft inline-flex items-center justify-center gap-1.5 min-w-[42px] h-[42px] !px-2.5 shrink-0" title="Voice input" aria-label="Voice input">
             <svg id="voice-rec-icon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
             <span id="voice-eq" class="voice-eq hidden" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
             <span id="voice-rec-label" class="hidden text-xs font-mono font-semibold"></span>
           </button>
-          <button id="parse-btn" type="button" class="btn-accent h-[44px] px-9 text-sm">
+          <button id="parse-btn" type="button" class="btn-accent h-[42px] !px-4 text-sm shrink-0">
             <span id="parse-btn-text">Add</span>
           </button>
         </div>
@@ -188,8 +187,8 @@
       </div>
 
       <!-- 3 Optical Progress Rings -->
-      <div class="card p-6 space-y-4">
-        <div class="grid grid-cols-3 gap-3 sm:gap-5 items-start text-center">
+      <div class="card px-4 pt-4 pb-3 space-y-2">
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-5 items-start text-center">
 
           <!-- Calories Ring -->
           <div class="flex flex-col items-center">
@@ -204,7 +203,7 @@
                 <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="goal-kcal">2200</span></span>
               </div>
             </div>
-            <div class="mt-2.5 hud-label">Calories</div>
+            <div class="mt-1.5 hud-label">Calories</div>
             <div id="remaining-kcal" class="text-xs font-semibold text-[#ff6b4a] mt-0.5">2200 left</div>
           </div>
 
@@ -221,7 +220,7 @@
                 <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="goal-protein">160</span>g</span>
               </div>
             </div>
-            <div class="mt-2.5 hud-label">Protein</div>
+            <div class="mt-1.5 hud-label">Protein</div>
             <div id="remaining-protein" class="text-xs font-semibold text-indigo-500 mt-0.5">160 g left</div>
           </div>
 
@@ -238,18 +237,18 @@
                 <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="goal-water-l">2.5</span>L</span>
               </div>
             </div>
-            <div class="mt-2.5 hud-label">Water</div>
-            <button onclick="addWater(250)" class="mt-1 px-3 py-0.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-600 hover:bg-sky-100 border border-sky-200/60 transition">+ 250 ml</button>
+            <div class="mt-1.5 hud-label">Water</div>
+            <button onclick="addWater(250)" class="mt-0.5 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-600 hover:bg-sky-100 border border-sky-200/60 transition">+ 250 ml</button>
           </div>
 
         </div>
 
         <!-- Expandable Secondary Nutrients -->
-        <div class="pt-1 text-center">
+        <div class="pt-0.5 text-center">
           <button id="toggle-details-btn" type="button" class="text-xs font-semibold text-slate-400 hover:text-slate-700 transition">
             More details ▾
           </button>
-          <div id="more-nutrients" class="hidden mt-3.5 pt-3.5 border-t border-slate-100 grid grid-cols-5 gap-2 text-center">
+          <div id="more-nutrients" class="hidden mt-2.5 pt-2.5 border-t border-slate-100 grid grid-cols-5 gap-2 text-center">
             <div>
               <div class="text-[11px] font-medium text-slate-400">Carbs</div>
               <div class="text-sm font-bold text-amber-600 mt-0.5"><span id="sum-carbs">0</span>g</div>
@@ -291,34 +290,31 @@
     </section>
 
     <!-- ==================== TAB 2: FOODS ==================== -->
-    <section id="tab-foods" class="hidden space-y-5">
+    <section id="tab-foods" class="hidden space-y-3">
 
-      <!-- Unified Smart AI Add Food / Meal Box (streamlined with Today) -->
-      <div class="card card-composer relative overflow-hidden p-5 space-y-3.5">
-        <div id="lib-field-frame" class="chat-field-frame relative rounded-[1.05rem]">
-          <textarea
-            id="library-chat-input"
-            rows="2"
-            class="input-clean w-full resize-none text-center sm:text-left block relative z-10 !pr-9"
-            placeholder="Describe a food or meal to add..."
-          ></textarea>
-          <button id="lib-clear-btn" type="button" class="field-clear-btn hidden" title="Clear text" aria-label="Clear text">✕</button>
-          <div id="lib-status-overlay" class="field-aurora-overlay hidden absolute inset-[1.5px] rounded-[0.95rem] overflow-hidden flex items-center justify-center pointer-events-none z-20">
-            <canvas id="lib-fluid-canvas" class="absolute inset-0 w-full h-full"></canvas>
-            <span id="lib-status-label" class="relative z-10 field-status-text">Transcribing</span>
+      <!-- Compact Single-Row Smart AI Add Food / Meal Bar -->
+      <div class="card card-composer relative overflow-hidden p-2.5 sm:p-3 space-y-2.5">
+        <div class="flex items-end gap-2">
+          <div id="lib-field-frame" class="chat-field-frame relative rounded-[1.15rem] flex-1 min-w-0">
+            <textarea
+              id="library-chat-input"
+              rows="1"
+              class="input-clean composer-input w-full resize-none text-left block relative z-10"
+              placeholder="Add food or meal..."
+            ></textarea>
+            <button id="lib-clear-btn" type="button" class="field-clear-btn hidden" title="Clear text" aria-label="Clear text">✕</button>
+            <div id="lib-status-overlay" class="field-aurora-overlay hidden absolute inset-[1.5px] rounded-[1.05rem] overflow-hidden flex items-center justify-center pointer-events-none z-20">
+              <canvas id="lib-fluid-canvas" class="absolute inset-0 w-full h-full"></canvas>
+              <span id="lib-status-label" class="relative z-10 field-status-text">Transcribing</span>
+            </div>
           </div>
-        </div>
-
-        <div class="flex items-center justify-center gap-2.5">
-          <button id="lib-voice-btn" type="button" class="btn-soft inline-flex items-center justify-center gap-2 min-w-[46px] h-[44px] !px-3.5" title="Voice input" aria-label="Voice input">
+          <button id="lib-voice-btn" type="button" class="btn-soft inline-flex items-center justify-center gap-1.5 min-w-[42px] h-[42px] !px-2.5 shrink-0" title="Voice input" aria-label="Voice input">
             <svg id="lib-voice-icon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
             <span id="lib-voice-label" class="hidden text-xs font-mono font-semibold"></span>
           </button>
-          <button id="library-parse-btn" type="button" class="btn-accent h-[44px] px-8 text-sm">
+          <button id="library-parse-btn" type="button" class="btn-accent h-[42px] !px-4 text-sm shrink-0">
             <span id="library-parse-btn-text">Add</span>
           </button>
-          <button id="new-food-btn" type="button" class="btn-soft h-[44px] text-xs">+ Food</button>
-          <button id="new-meal-btn" type="button" class="btn-soft h-[44px] text-xs">+ Meal</button>
         </div>
 
         <!-- Smooth Expanding Placeholder -->
@@ -349,8 +345,12 @@
         </div>
       </div>
 
-      <div class="space-y-2.5">
-        <input id="food-search" type="search" class="input-clean w-full !bg-white shadow-xs" placeholder="Search foods..." />
+      <div class="space-y-2">
+        <div class="flex items-center gap-2">
+          <input id="food-search" type="search" class="input-clean flex-1 min-w-0 !py-2 !bg-white shadow-xs" placeholder="Search foods..." />
+          <button id="new-food-btn" type="button" class="btn-soft h-[38px] !px-3 text-xs shrink-0">+ Food</button>
+          <button id="new-meal-btn" type="button" class="btn-soft h-[38px] !px-3 text-xs shrink-0">+ Meal</button>
+        </div>
         <div id="food-category-strip" class="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1"></div>
       </div>
 
@@ -366,7 +366,7 @@
     </section>
 
     <!-- ==================== TAB 3: TRENDS (Simplified & Smooth) ==================== -->
-    <section id="tab-trends" class="hidden space-y-5">
+    <section id="tab-trends" class="hidden space-y-3">
 
       <!-- Range Switcher -->
       <div class="flex items-center justify-between px-1">
@@ -380,8 +380,8 @@
       </div>
 
       <!-- 3 Bold Circular Average Rings (matching Today) -->
-      <div class="card p-6">
-        <div class="grid grid-cols-3 gap-3 sm:gap-5 items-start text-center">
+      <div class="card px-4 pt-4 pb-3.5">
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-5 items-start text-center">
 
           <!-- 7d Avg Calories Ring -->
           <div class="flex flex-col items-center">

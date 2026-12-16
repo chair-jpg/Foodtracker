@@ -263,6 +263,29 @@ html[data-theme="dark"] .photo-btn-active {
   display: none;
 }
 
+/* Primary visual anchor in resting compact bar: make the mic button the sapphire accent pill */
+.composer-row:not(.is-expanded) #voice-rec-btn:not(.voice-recording),
+.composer-row:not(.is-expanded) #lib-voice-btn:not(.voice-recording) {
+  background: linear-gradient(135deg, #0f2544 0%, #1d4ed8 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(15, 37, 68, 0.22);
+}
+
+.composer-row:not(.is-expanded) #voice-rec-btn:not(.voice-recording):hover,
+.composer-row:not(.is-expanded) #lib-voice-btn:not(.voice-recording):hover {
+  filter: brightness(1.08);
+  transform: translateY(-0.5px);
+}
+
+html[data-theme="dark"] .composer-row:not(.is-expanded) #voice-rec-btn:not(.voice-recording),
+html[data-theme="dark"] .composer-row:not(.is-expanded) #lib-voice-btn:not(.voice-recording) {
+  background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 18px rgba(14, 165, 233, 0.34);
+}
+
 .composer-row.is-expanded {
   flex-wrap: wrap;
 }

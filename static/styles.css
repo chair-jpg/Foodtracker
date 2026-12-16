@@ -1262,20 +1262,19 @@ html[data-theme="dark"] .cat-pill.active {
 
   .foods-desktop-grid:not(.hidden) {
     display: grid;
-    grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr);
+    grid-template-columns: minmax(0, 7fr) minmax(350px, 5fr);
     grid-template-areas:
-      "fcomposer flibrary"
-      "fcontrols flibrary"
+      "fcomposer fcontrols"
       "fmeals    flibrary"
       ".         flibrary";
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-rows: auto auto 1fr;
     gap: 1rem 1.5rem;
     align-items: start;
   }
 
   .foods-area-composer { grid-area: fcomposer; }
-  .foods-area-controls { grid-area: fcontrols; }
   .foods-area-meals    { grid-area: fmeals; }
+  .foods-area-controls { grid-area: fcontrols; }
   .foods-area-library  { grid-area: flibrary; }
 }
 

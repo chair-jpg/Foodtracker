@@ -1,21 +1,20 @@
-const CACHE_NAME = "foodtracker-v32";
-const ASSETS = ["/", "/static/styles.css", "/static/app.js", "/static/icon.svg", "/manifest.json"];
+const CACHE_NAME = "foodtracker-v33";
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {}));
+self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
 
+// Always fetch fresh versions from network so reopening the Home Screen app gets updates immediately
 self.addEventListener("fetch", (event) => {
-  if (event.request.url.includes("/api/")) return;
-  event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
+  if (event.request.method !== "GET" || event.request.url.includes("/api/")) return;
+  event.respondWith(
+    fetch(event.request, { cache: "no-cache" }).catch(() => caches.match(event.request))
+  );
 });

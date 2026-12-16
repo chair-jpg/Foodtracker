@@ -50,20 +50,20 @@
         <stop offset="100%" stop-color="#06b6d4" />
       </linearGradient>
       <linearGradient id="grad-macro-protein" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#4338ca" />
+        <stop offset="0%" stop-color="#4f46e5" />
         <stop offset="100%" stop-color="#6366f1" />
       </linearGradient>
       <linearGradient id="grad-macro-carbs" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#d97706" />
-        <stop offset="100%" stop-color="#fbbf24" />
+        <stop offset="0%" stop-color="#0d9488" />
+        <stop offset="100%" stop-color="#2dd4bf" />
       </linearGradient>
       <linearGradient id="grad-macro-fat" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#e11d48" />
-        <stop offset="100%" stop-color="#fb7185" />
+        <stop offset="0%" stop-color="#f43f5e" />
+        <stop offset="100%" stop-color="#fb923c" />
       </linearGradient>
       <linearGradient id="grad-macro-other" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#ea580c" />
-        <stop offset="100%" stop-color="#fb923c" />
+        <stop offset="0%" stop-color="#94a3b8" />
+        <stop offset="100%" stop-color="#cbd5e1" />
       </linearGradient>
     </defs>
   </svg>
@@ -324,60 +324,54 @@
             More details ▾
           </button>
           <div id="more-nutrients" class="hidden lg:!block mt-2.5 lg:mt-0 pt-3 border-t border-slate-100 text-left space-y-2.5">
-            <div class="grid grid-cols-2 gap-x-4 gap-y-2">
-              <div class="space-y-1">
-                <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
-                  <span class="font-medium text-slate-500">KCAL</span>
-                  <span class="font-semibold text-slate-800"><span id="bar-kcal-val">0</span><span class="font-normal text-slate-400"> / <span id="goal-kcal">2200</span></span></span>
-                </div>
-                <div class="macro-bar-track"><div id="bar-kcal" class="macro-bar-fill bg-gradient-to-r from-rose-500 to-orange-400" style="width: 0%"></div></div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="font-medium text-slate-600">KCAL</span>
+                <span class="font-semibold text-slate-900"><span id="bar-kcal-val">0</span> <span class="font-normal text-slate-400">/ <span id="goal-kcal">2200</span></span></span>
               </div>
-              <div class="space-y-1">
-                <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
-                  <span class="inline-flex items-center gap-1 font-medium text-slate-500"><span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>Protein</span>
-                  <span class="font-semibold text-slate-800"><span id="bar-protein-val">0</span><span class="font-normal text-slate-400"> / <span id="goal-protein">160</span>g</span></span>
-                </div>
-                <div class="macro-bar-track"><div id="bar-protein" class="macro-bar-fill bg-gradient-to-r from-indigo-600 to-cyan-500" style="width: 0%"></div></div>
-              </div>
+              <div class="macro-bar-track"><div id="bar-kcal" class="macro-bar-fill bg-gradient-to-r from-rose-500 to-orange-400" style="width: 0%"></div></div>
             </div>
-            <div class="grid grid-cols-3 gap-x-3.5 gap-y-2">
-              <div class="space-y-1">
-                <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
-                  <span class="inline-flex items-center gap-1 font-medium text-slate-500"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Carbs</span>
-                  <span class="font-semibold text-slate-800"><span id="sum-carbs">0</span><span class="font-normal text-slate-400">/<span id="goal-carbs">250</span>g</span></span>
-                </div>
-                <div class="macro-bar-track"><div id="bar-carbs" class="macro-bar-fill bg-gradient-to-r from-amber-600 to-amber-400" style="width: 0%"></div></div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="inline-flex items-center gap-1.5 font-medium text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>Protein</span>
+                <span class="font-semibold text-slate-900"><span id="bar-protein-val">0</span> <span class="font-normal text-slate-400">/ <span id="goal-protein">160</span> g</span></span>
               </div>
-              <div class="space-y-1">
-                <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
-                  <span class="inline-flex items-center gap-1 font-medium text-slate-500"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Fat</span>
-                  <span class="font-semibold text-slate-800"><span id="sum-fat">0</span><span class="font-normal text-slate-400">/<span id="goal-fat">70</span>g</span></span>
-                </div>
-                <div class="macro-bar-track"><div id="bar-fat" class="macro-bar-fill bg-gradient-to-r from-rose-600 to-rose-400" style="width: 0%"></div></div>
-              </div>
-              <div class="space-y-1">
-                <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
-                  <span class="inline-flex items-center gap-1 font-medium text-slate-500"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Fiber</span>
-                  <span class="font-semibold text-slate-800"><span id="sum-fiber">0</span><span class="font-normal text-slate-400">/<span id="goal-fiber">30</span>g</span></span>
-                </div>
-                <div class="macro-bar-track"><div id="bar-fiber" class="macro-bar-fill bg-gradient-to-r from-emerald-600 to-teal-400" style="width: 0%"></div></div>
-              </div>
+              <div class="macro-bar-track"><div id="bar-protein" class="macro-bar-fill bg-gradient-to-r from-indigo-600 to-cyan-500" style="width: 0%"></div></div>
             </div>
-            <div class="grid grid-cols-2 gap-x-4 gap-y-2 pt-0.5">
-              <div class="space-y-1">
-                <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
-                  <span class="font-medium text-slate-400">Sugar</span>
-                  <span class="font-semibold text-slate-700"><span id="sum-sugar">0</span><span class="font-normal text-slate-400"> / <span id="goal-sugar">50</span>g</span></span>
-                </div>
-                <div class="macro-bar-track"><div id="bar-sugar" class="macro-bar-fill bg-slate-400" style="width: 0%"></div></div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="inline-flex items-center gap-1.5 font-medium text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>Carbs</span>
+                <span class="font-semibold text-slate-900"><span id="sum-carbs">0</span> <span class="font-normal text-slate-400">/ <span id="goal-carbs">250</span> g</span></span>
               </div>
-              <div class="space-y-1">
-                <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
-                  <span class="font-medium text-slate-400">Sodium</span>
-                  <span class="font-semibold text-slate-700"><span id="sum-sodium">0</span><span class="font-normal text-slate-400"> / <span id="goal-sodium">2300</span>mg</span></span>
-                </div>
-                <div class="macro-bar-track"><div id="bar-sodium" class="macro-bar-fill bg-slate-400" style="width: 0%"></div></div>
+              <div class="macro-bar-track"><div id="bar-carbs" class="macro-bar-fill bg-gradient-to-r from-teal-600 to-teal-400" style="width: 0%"></div></div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="inline-flex items-center gap-1.5 font-medium text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Fat</span>
+                <span class="font-semibold text-slate-900"><span id="sum-fat">0</span> <span class="font-normal text-slate-400">/ <span id="goal-fat">70</span> g</span></span>
               </div>
+              <div class="macro-bar-track"><div id="bar-fat" class="macro-bar-fill bg-gradient-to-r from-rose-500 to-orange-400" style="width: 0%"></div></div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="font-medium text-slate-500">Fiber</span>
+                <span class="font-semibold text-slate-800"><span id="sum-fiber">0</span> <span class="font-normal text-slate-400">/ <span id="goal-fiber">30</span> g</span></span>
+              </div>
+              <div class="macro-bar-track"><div id="bar-fiber" class="macro-bar-fill bg-gradient-to-r from-emerald-500 to-teal-400" style="width: 0%"></div></div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="font-medium text-slate-400">Sugar</span>
+                <span class="font-semibold text-slate-700"><span id="sum-sugar">0</span> <span class="font-normal text-slate-400">/ <span id="goal-sugar">50</span> g</span></span>
+              </div>
+              <div class="macro-bar-track"><div id="bar-sugar" class="macro-bar-fill bg-slate-400/80" style="width: 0%"></div></div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="font-medium text-slate-400">Sodium</span>
+                <span class="font-semibold text-slate-700"><span id="sum-sodium">0</span> <span class="font-normal text-slate-400">/ <span id="goal-sodium">2300</span> mg</span></span>
+              </div>
+              <div class="macro-bar-track"><div id="bar-sodium" class="macro-bar-fill bg-slate-400/80" style="width: 0%"></div></div>
             </div>
           </div>
         </div>

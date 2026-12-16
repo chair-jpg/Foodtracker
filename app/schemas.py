@@ -227,6 +227,7 @@ class ParseFoodResponse(BaseModel):
     items: list[ParsedFoodItem]
     water_ml: int = 0
     weight_kg: float | None = None
+    transcript: str = ""
     reply: str = ""
     model_used: str = ""
 

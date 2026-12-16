@@ -134,6 +134,7 @@ Return ONLY valid JSON matching this exact structure:
   ],
   "water_ml": 0,
   "weight_kg": null,
+  "transcript": "exact clean transcript of what the user said (when audio is provided, else empty string)",
   "reply": "Short friendly 1-sentence confirmation summary"
 }}"""
 
@@ -237,10 +238,12 @@ Return ONLY valid JSON matching this exact structure:
         if 20.0 < w < 350.0:
             weight_kg = round(w, 2)
     reply = str(data.get("reply") or "").strip()
+    transcript = str(data.get("transcript") or "").strip()
     return ParseFoodResponse(
         items=parsed_items,
         water_ml=water_ml,
         weight_kg=weight_kg,
+        transcript=transcript,
         reply=reply,
         model_used=model_used,
     )

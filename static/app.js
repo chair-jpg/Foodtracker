@@ -1156,7 +1156,7 @@ async function toggleVoiceRecording() {
       label.textContent = "";
       label.classList.add("hidden");
       btn.disabled = true;
-      setFieldBusy(true, "Transcribing…");
+      setFieldBusy(true, "Analyzing…");
 
       try {
         const finalMime = _mediaRecorder.mimeType || mimeType || "audio/mp4";
@@ -1171,18 +1171,25 @@ async function toggleVoiceRecording() {
           reader.onerror = reject;
           reader.readAsDataURL(blob);
         });
-        const res = await api("/api/transcribe-audio", {
+        // Single Gemini call: returns BOTH transcript (fills box) AND parsed items (opens Confirm immediately)
+        const res = await api("/api/parse-audio", {
           method: "POST",
           body: JSON.stringify({
             audio_base64: b64,
             mime_type: finalMime,
+            default_meal_type: "snack",
+            log_date: state.date,
           }),
         });
-        const transcript = ((res && res.text) || "").trim();
+        const transcript = ((res && res.transcript) || "").trim();
         if (transcript) {
-          chatInput.value = chatInput.value.trim() ? `${chatInput.value.trim()}, ${transcript}` : transcript;
-          chatInput.focus();
-        } else {
+          chatInput.value = transcript;
+        }
+        const hasAnything = (res.items && res.items.length > 0) || res.water_ml > 0 || (res.weight_kg != null && res.weight_kg > 0);
+        if (hasAnything) {
+          state.parsedDraft = res;
+          renderParsedDraft();
+        } else if (!transcript) {
           showToast("Didn't catch anything — try again", true);
         }
       } catch (err) {

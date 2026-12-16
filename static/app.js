@@ -531,10 +531,11 @@ function setMacroKcalRing(totals, kcalTarget) {
     if (len <= 0.5) {
       el.setAttribute("stroke-dasharray", `0 ${C.toFixed(2)}`);
       el.setAttribute("stroke-dashoffset", "0");
+      el.style.opacity = "0";
       return;
     }
-    const gap = len > 3.5 ? 1.5 : 0;
-    el.setAttribute("stroke-dasharray", `${Math.max(0, len - gap).toFixed(2)} ${C.toFixed(2)}`);
+    el.style.opacity = "1";
+    el.setAttribute("stroke-dasharray", `${len.toFixed(2)} ${C.toFixed(2)}`);
     el.setAttribute("stroke-dashoffset", (-offset).toFixed(2));
   };
 
@@ -690,10 +691,19 @@ function renderDay(data) {
   if (newW > prevW) popRing("ring-water");
   state.lastTotals.water = newW;
 
-  document.getElementById("goal-water-l").textContent = (g.water_ml_target / 1000).toFixed(1);
+  const goalWaterEl = document.getElementById("goal-water-l");
+  if (goalWaterEl) goalWaterEl.textContent = (g.water_ml_target / 1000).toFixed(1);
   setRing("ring-water", data.water_ml, g.water_ml_target, "url(#grad-water)");
 
-  // Secondary details + sleek macro progress bars
+  // Secondary details + sleek macro progress bars (including KCAL & Protein straight bars)
+  const barKcalVal = document.getElementById("bar-kcal-val");
+  if (barKcalVal) barKcalVal.textContent = Math.round(t.kcal);
+  setMacroBar("bar-kcal", t.kcal, g.kcal_target);
+
+  const barProtVal = document.getElementById("bar-protein-val");
+  if (barProtVal) barProtVal.textContent = Math.round(t.protein_g);
+  setMacroBar("bar-protein", t.protein_g, g.protein_g_target);
+
   document.getElementById("sum-carbs").textContent = Math.round(t.carbs_g);
   document.getElementById("goal-carbs").textContent = Math.round(g.carbs_g_target || 250);
   setMacroBar("bar-carbs", t.carbs_g, g.carbs_g_target || 250);

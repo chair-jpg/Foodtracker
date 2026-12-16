@@ -290,17 +290,21 @@ button {
   80% { transform: translateX(3px); }
 }
 
-/* Satisfying "Oomph" Bounce-Up Row Enter */
+/* Slower, Clearly Visible Spring Bounce-Up Row Enter */
 @keyframes row-enter {
   0% {
     opacity: 0;
-    transform: translateY(16px) scale(0.96);
-    background-color: rgba(14, 165, 233, 0.16);
+    transform: translateY(22px) scale(0.95);
+    background-color: rgba(14, 165, 233, 0.18);
   }
-  58% {
+  52% {
     opacity: 1;
-    transform: translateY(-3px) scale(1.012);
-    background-color: rgba(16, 185, 129, 0.10);
+    transform: translateY(-4px) scale(1.015);
+    background-color: rgba(16, 185, 129, 0.12);
+  }
+  78% {
+    transform: translateY(1px) scale(1);
+    background-color: rgba(16, 185, 129, 0.05);
   }
   100% {
     opacity: 1;
@@ -310,7 +314,7 @@ button {
 }
 
 .row-enter {
-  animation: row-enter 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: row-enter 0.78s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes toast-pop {
@@ -364,37 +368,37 @@ button {
   transition: height 75ms ease-out;
 }
 
-/* Animated Border + Strong Gradient Whoosh Strictly Inside the Text Field */
+/* Calm, High-Tech Liquid Border + Smooth Breathing Sheen Inside Text Field */
 .chat-field-frame {
-  padding: 2px;
+  padding: 1.5px;
   background: transparent;
-  transition: background 0.2s ease;
+  transition: background 0.35s ease;
 }
 
 .chat-field-frame.is-busy {
-  background: linear-gradient(90deg, #06b6d4, #4f46e5, #0ea5e9, #06b6d4);
-  background-size: 260% 100%;
-  animation: border-flow 1.1s linear infinite;
+  background: linear-gradient(120deg, rgba(6, 182, 212, 0.55), rgba(99, 102, 241, 0.45), rgba(56, 189, 248, 0.55), rgba(6, 182, 212, 0.55));
+  background-size: 300% 100%;
+  animation: border-flow 3.2s ease-in-out infinite;
 }
 
 @keyframes border-flow {
   0% { background-position: 0% 50%; }
-  100% { background-position: 260% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 .field-whoosh {
   background: linear-gradient(
-    105deg,
-    rgba(224, 242, 254, 0.96) 0%,
-    rgba(165, 243, 252, 0.92) 26%,
-    rgba(199, 210, 254, 0.95) 50%,
-    rgba(165, 243, 252, 0.92) 74%,
-    rgba(224, 242, 254, 0.96) 100%
+    115deg,
+    rgba(241, 246, 253, 0.96) 0%,
+    rgba(219, 238, 254, 0.92) 38%,
+    rgba(224, 231, 255, 0.94) 55%,
+    rgba(241, 246, 253, 0.96) 100%
   ) !important;
-  background-size: 240% 100% !important;
+  background-size: 280% 100% !important;
   border-color: transparent !important;
   color: transparent !important;
-  animation: field-whoosh-sweep 1.05s ease-in-out infinite;
+  animation: field-whoosh-sweep 2.6s ease-in-out infinite;
 }
 
 .field-whoosh::placeholder {
@@ -403,26 +407,35 @@ button {
 
 html[data-theme="dark"] .field-whoosh {
   background: linear-gradient(
-    105deg,
-    rgba(15, 23, 42, 0.96) 0%,
-    rgba(6, 182, 212, 0.35) 30%,
-    rgba(99, 102, 241, 0.38) 52%,
-    rgba(6, 182, 212, 0.35) 74%,
-    rgba(15, 23, 42, 0.96) 100%
+    115deg,
+    rgba(13, 19, 32, 0.96) 0%,
+    rgba(6, 182, 212, 0.18) 40%,
+    rgba(99, 102, 241, 0.20) 56%,
+    rgba(13, 19, 32, 0.96) 100%
   ) !important;
-  background-size: 240% 100% !important;
+  background-size: 280% 100% !important;
+}
+
+#field-status-overlay {
+  animation: calm-breathe 2.2s ease-in-out infinite;
+}
+
+@keyframes calm-breathe {
+  0%, 100% { opacity: 0.68; }
+  50% { opacity: 1; }
 }
 
 html[data-theme="dark"] #field-status-label {
-  color: #7dd3fc !important;
+  color: #93c5fd !important;
 }
 
 @keyframes field-whoosh-sweep {
   0% { background-position: 100% 0; }
-  100% { background-position: -100% 0; }
+  50% { background-position: 0% 0; }
+  100% { background-position: 100% 0; }
 }
 
-/* Native iOS Swipe-Left-to-Delete Row (Zero Red Bleed-Through!) */
+/* Native iOS Swipe-Left-to-Delete Row (Single-Tap Guaranteed, Zero Red Bleed) */
 .swipe-item {
   position: relative;
   overflow: hidden;
@@ -436,7 +449,7 @@ html[data-theme="dark"] #field-status-label {
   width: 88px;
   background: #e11d48;
   color: #ffffff;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -445,16 +458,13 @@ html[data-theme="dark"] #field-status-label {
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.14s ease;
+  transition: opacity 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .swipe-item.swipe-active .swipe-delete-bg {
   opacity: 1;
   pointer-events: auto;
-}
-
-.swipe-delete-bg:active {
-  background: #be123c;
 }
 
 .swipe-content {
@@ -481,17 +491,17 @@ html[data-theme="dark"] .swipe-content.weight-row {
   background: #0e1d1c;
 }
 
-/* Graceful Preview Card Collapse (glides downward toward list) */
+/* Slower, Graceful Preview Card Collapse (glides cleanly downward toward list) */
 .preview-collapsing {
   opacity: 0 !important;
-  transform: translateY(10px) scale(0.96) !important;
+  transform: translateY(14px) scale(0.96) !important;
   max-height: 0 !important;
   padding-top: 0 !important;
   padding-bottom: 0 !important;
   margin-top: 0 !important;
   border-color: transparent !important;
   overflow: hidden !important;
-  transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), max-height 0.3s cubic-bezier(0.22, 1, 0.36, 1), padding 0.26s ease !important;
+  transition: opacity 0.36s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), max-height 0.44s cubic-bezier(0.22, 1, 0.36, 1), padding 0.4s ease !important;
 }
 
 /* Smooth Delete Exit Animation */

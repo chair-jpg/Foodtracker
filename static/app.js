@@ -313,7 +313,7 @@ function switchTab(tab) {
 }
 
 // ---------- Rings, Smooth Count-Up & Day Dashboard ----------
-function animateNumber(el, from, to, decimals = 0, duration = 420) {
+function animateNumber(el, from, to, decimals = 0, duration = 640) {
   if (!el) return;
   if (Math.abs(to - from) < 0.01) {
     el.textContent = decimals > 0 ? to.toFixed(decimals) : Math.round(to);
@@ -500,7 +500,7 @@ function renderDay(data) {
         const isFresh = entry.items.some((x) => state.recentAddedIds.has(x.id));
         return `
           <div data-row-key="${entry.key}" class="swipe-item ${isFresh ? "row-enter" : ""}">
-            <button type="button" class="swipe-delete-bg" onclick='event.stopPropagation(); deleteLogGroup(${idsJson}, "${entry.key}")'>Delete</button>
+            <button type="button" class="swipe-delete-bg" ontouchend='event.preventDefault(); event.stopPropagation(); deleteLogGroup(${idsJson}, "${entry.key}")' onclick='event.stopPropagation(); deleteLogGroup(${idsJson}, "${entry.key}")'>Delete</button>
             <div class="swipe-content log-row px-4 py-3.5" onclick="handleRowClick('${entry.key}', this)">
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
@@ -551,7 +551,7 @@ function renderDay(data) {
       const isFresh = state.recentAddedIds.has(item.id);
       return `
         <div data-row-key="log-${item.id}" class="swipe-item ${isFresh ? "row-enter" : ""}">
-          <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteLog(${item.id})">Delete</button>
+          <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteLog(${item.id})" onclick="event.stopPropagation(); deleteLog(${item.id})">Delete</button>
           <div class="swipe-content log-row px-4 py-3.5" onclick="handleRowClick(${item.id}, this)">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
@@ -588,7 +588,7 @@ function renderDay(data) {
     const wExpanded = state.expandedLogId === "weight";
     weightRowHtml = `
       <div data-row-key="weight" class="swipe-item ${hasLogs ? "border-t-2 border-emerald-100/90" : ""}">
-        <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteDayWeight()">Delete</button>
+        <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteDayWeight()" onclick="event.stopPropagation(); deleteDayWeight()">Delete</button>
         <div class="swipe-content weight-row px-4 py-3.5" onclick="handleRowClick('weight', this)">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
@@ -1357,7 +1357,7 @@ function collapseParsedPreview() {
     wrap.classList.add("hidden");
     wrap.classList.remove("preview-collapsing");
     wrap.style.maxHeight = "";
-  }, 240);
+  }, 440);
 }
 
 async function confirmParsedItems() {
@@ -1367,47 +1367,50 @@ async function confirmParsedItems() {
   const includeWater = draft.water_ml > 0 && document.getElementById("parsed-water-check").checked;
   const includeWeight = draft.weight_kg != null && draft.weight_kg > 0 && document.getElementById("parsed-weight-check").checked;
 
-  // Smooth collapse of preview card + instant optimistic ring & row animations
+  // Step 1: Smoothly collapse preview card (440ms)
   state.parsedDraft = null;
   document.getElementById("chat-input").value = "";
   collapseParsedPreview();
 
-  if (state.dayData) {
-    const tempBase = -Date.now();
-    const optimisticLogs = draft.items.map((it, idx) => {
-      const tid = tempBase - idx;
-      state.recentAddedIds.add(tid);
-      return {
-        id: tid,
-        log_date: state.date,
-        meal_type: "snack",
-        food_id: it.food_id,
-        food_name: it.food_name,
-        grams: it.grams,
-        kcal: it.kcal,
-        protein_g: it.protein_g,
-        carbs_g: it.carbs_g,
-        fat_g: it.fat_g,
-        fiber_g: it.fiber_g,
-        sugar_g: it.sugar_g,
-        sodium_mg: it.sodium_mg,
-        source: it.source,
-        notes: it.notes || "",
-      };
-    });
-    if (optimisticLogs.length) {
-      state.dayData.logs = [...optimisticLogs, ...state.dayData.logs];
-      recomputeDayTotals(state.dayData);
+  // Step 2: Stagger list bounce-up + ring count-up by 220ms so your eye clearly sees the transition
+  setTimeout(() => {
+    if (state.dayData) {
+      const tempBase = -Date.now();
+      const optimisticLogs = draft.items.map((it, idx) => {
+        const tid = tempBase - idx;
+        state.recentAddedIds.add(tid);
+        return {
+          id: tid,
+          log_date: state.date,
+          meal_type: "snack",
+          food_id: it.food_id,
+          food_name: it.food_name,
+          grams: it.grams,
+          kcal: it.kcal,
+          protein_g: it.protein_g,
+          carbs_g: it.carbs_g,
+          fat_g: it.fat_g,
+          fiber_g: it.fiber_g,
+          sugar_g: it.sugar_g,
+          sodium_mg: it.sodium_mg,
+          source: it.source,
+          notes: it.notes || "",
+        };
+      });
+      if (optimisticLogs.length) {
+        state.dayData.logs = [...optimisticLogs, ...state.dayData.logs];
+        recomputeDayTotals(state.dayData);
+      }
+      if (includeWater) state.dayData.water_ml += draft.water_ml;
+      if (includeWeight) state.dayData.weight_kg = draft.weight_kg;
+      renderDay(state.dayData);
+      const addedK = Math.round(draft.items.reduce((s, x) => s + x.kcal, 0));
+      const addedP = Math.round(draft.items.reduce((s, x) => s + x.protein_g, 0));
+      if (draft.items.length) showToast(`✓ Added · +${addedK} kcal · ${addedP}g P`);
+      else if (includeWeight) showToast(`✓ Weight ${draft.weight_kg.toFixed(2)} kg`);
+      else if (includeWater) showToast(`✓ +${draft.water_ml} ml water`);
     }
-    if (includeWater) state.dayData.water_ml += draft.water_ml;
-    if (includeWeight) state.dayData.weight_kg = draft.weight_kg;
-    renderDay(state.dayData);
-    const addedK = Math.round(draft.items.reduce((s, x) => s + x.kcal, 0));
-    const addedP = Math.round(draft.items.reduce((s, x) => s + x.protein_g, 0));
-    if (draft.items.length) showToast(`✓ Added · +${addedK} kcal · ${addedP}g P`);
-    else if (includeWeight) showToast(`✓ Weight ${draft.weight_kg.toFixed(2)} kg`);
-    else if (includeWater) showToast(`✓ +${draft.water_ml} ml water`);
-  }
+  }, 220);
 
   try {
     for (const item of draft.items) {

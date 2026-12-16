@@ -317,7 +317,12 @@ function bindEvents() {
 
   // Log from Library
   document.getElementById("open-manual-log-btn").addEventListener("click", () => openQuickLogModal());
-  document.getElementById("quick-log-food-select").addEventListener("change", updateQuickLogPreview);
+  document.getElementById("quick-log-search").addEventListener("input", (e) => renderQuickLogOptions(e.target.value));
+  document.getElementById("quick-log-food-select").addEventListener("change", () => {
+    const chosen = state.foods.find((f) => f.id === Number(document.getElementById("quick-log-food-select").value));
+    if (chosen) document.getElementById("quick-log-grams").value = chosen.default_serving_g;
+    updateQuickLogPreview();
+  });
   document.getElementById("quick-log-grams").addEventListener("input", updateQuickLogPreview);
   document.getElementById("quick-log-form").addEventListener("submit", submitQuickLog);
 
@@ -2197,16 +2202,45 @@ async function submitEmptyEntry(e) {
 }
 
 // ---------- Log From Library Modal ----------
-window.openQuickLogModal = function (foodId = null) {
+function renderQuickLogOptions(query = "", preferredFoodId = null) {
   const select = document.getElementById("quick-log-food-select");
-  select.innerHTML = state.foods
+  const q = (query || "").trim().toLowerCase();
+  const sorted = sortFoodsAlpha(state.foods);
+  const filtered = q
+    ? sorted.filter((f) => `${f.name} ${f.brand || ""} ${f.aliases || ""}`.toLowerCase().includes(q))
+    : sorted;
+
+  if (!filtered.length) {
+    select.innerHTML = `<option value="">No matching foods</option>`;
+    updateQuickLogPreview();
+    return;
+  }
+
+  select.innerHTML = filtered
     .map((f) => `<option value="${f.id}">${escapeHtml(f.name)}</option>`)
     .join("");
-  if (foodId) select.value = String(foodId);
+
+  if (preferredFoodId && filtered.some((f) => f.id === Number(preferredFoodId))) {
+    select.value = String(preferredFoodId);
+  }
   const chosen = state.foods.find((f) => f.id === Number(select.value));
   document.getElementById("quick-log-grams").value = chosen ? chosen.default_serving_g : 100;
   updateQuickLogPreview();
+}
+
+window.openQuickLogModal = function (foodId = null) {
+  const searchEl = document.getElementById("quick-log-search");
+  if (searchEl) searchEl.value = "";
+  renderQuickLogOptions("", foodId);
   document.getElementById("quick-log-modal").classList.remove("hidden");
+  setTimeout(() => {
+    if (foodId) {
+      const g = document.getElementById("quick-log-grams");
+      if (g) { g.focus(); g.select(); }
+    } else if (searchEl) {
+      searchEl.focus();
+    }
+  }, 40);
 };
 
 window.closeQuickLogModal = function () {

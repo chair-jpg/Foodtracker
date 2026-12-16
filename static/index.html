@@ -812,10 +812,13 @@
         <button onclick="closeQuickLogModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
       </div>
       <form id="quick-log-form" class="space-y-3.5 text-xs">
-        <label class="block space-y-1">
-          <span class="text-slate-600 font-semibold">Food</span>
-          <select id="quick-log-food-select" class="input-clean w-full"></select>
-        </label>
+        <div class="space-y-2">
+          <input id="quick-log-search" type="search" class="input-clean w-full !py-2" placeholder="Search food..." autocomplete="off" />
+          <label class="block space-y-1">
+            <span class="text-slate-600 font-semibold">Food</span>
+            <select id="quick-log-food-select" class="input-clean w-full"></select>
+          </label>
+        </div>
         <label class="block space-y-1">
           <span class="text-slate-600 font-semibold">Amount (g)</span>
           <input id="quick-log-grams" type="number" step="1" min="1" value="100" class="input-clean w-full font-semibold" required />

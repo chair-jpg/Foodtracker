@@ -696,7 +696,7 @@ function renderDay(data) {
   const remKcalEl = document.getElementById("remaining-kcal");
   if (remKcal >= 0) {
     remKcalEl.textContent = `${remKcal} left`;
-    remKcalEl.className = "text-xs font-semibold text-pink-600 mt-0.5";
+    remKcalEl.className = "text-xs font-semibold text-rose-500 mt-0.5";
   } else {
     remKcalEl.textContent = `${Math.abs(remKcal)} over`;
     remKcalEl.className = "text-xs font-semibold text-rose-600 mt-0.5";

@@ -91,6 +91,7 @@ function showToast(msg, isError = false) {
 
 async function api(url, opts = {}) {
   const res = await fetch(url, {
+    cache: "no-store",
     headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
     ...opts,
   });
@@ -133,8 +134,36 @@ async function init() {
   }
 }
 
+let _lastSyncAt = 0;
+let _openedTodayISO = toISODate(new Date());
+
+async function syncOnResume() {
+  if (document.visibilityState === "hidden") return;
+  if (state.isRecording || state.isLibraryRecording) return;
+  const now = Date.now();
+  if (now - _lastSyncAt < 3000) return;
+  _lastSyncAt = now;
+
+  // If the app stayed open past midnight while on Today, advance to the new Today
+  const realToday = toISODate(new Date());
+  if (realToday !== _openedTodayISO) {
+    if (state.date === _openedTodayISO) {
+      state.date = realToday;
+      const picker = document.getElementById("date-picker");
+      if (picker) picker.value = state.date;
+      syncDateDisplay();
+    }
+    _openedTodayISO = realToday;
+  }
+
+  // Clear stale cached adjacent days and silently refresh from server
+  state.dayCache = state.dayData ? { [state.date]: state.dayData } : {};
+  await refreshAll();
+}
+
 async function refreshAll() {
-  await Promise.all([loadDay(), loadFoods(), loadMeals()]);
+  _lastSyncAt = Date.now();
+  await Promise.all([loadDay(), loadFoods(document.getElementById("food-search")?.value || ""), loadMeals()]);
   if (state.activeTab === "trends") await loadAnalytics();
 }
 
@@ -418,6 +447,15 @@ function bindEvents() {
       });
       loadAnalytics();
     });
+  });
+
+  // Auto-sync when switching back to the tab / window or reopening the mobile PWA
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") syncOnResume();
+  });
+  window.addEventListener("focus", syncOnResume);
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) syncOnResume();
   });
 
   // Goals

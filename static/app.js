@@ -2963,6 +2963,8 @@ function syncThemeIcons() {
     moon.classList.toggle("hidden", dark);
     sun.classList.toggle("hidden", !dark);
   }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", dark ? "#0f172a" : "#e6eef9");
 }
 
 function smoothChartOptions(unit, beginAtZero = true) {

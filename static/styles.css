@@ -491,6 +491,22 @@ html[data-theme="dark"] .swipe-content.weight-row {
   background: #0e1d1c;
 }
 
+.swipe-content.water-row {
+  background: #f2f9fe;
+}
+
+.swipe-content.water-row:hover {
+  background: #e6f4fd;
+}
+
+html[data-theme="dark"] .swipe-content.water-row {
+  background: #0d1a26;
+}
+
+html[data-theme="dark"] .swipe-content.water-row:hover {
+  background: #102333;
+}
+
 /* Slower, Graceful Preview Card Collapse (glides cleanly downward toward list) */
 .preview-collapsing {
   opacity: 0 !important;

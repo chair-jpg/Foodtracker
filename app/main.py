@@ -524,6 +524,23 @@ def add_water(payload: WaterLogCreate, db: Session = Depends(get_db)):
     return {"log_date": payload.log_date, "water_ml": max(0, int(total))}
 
 
+@app.put("/api/water/{log_date}")
+def set_water(log_date: str, payload: WaterLogCreate, db: Session = Depends(get_db)):
+    db.query(WaterLog).filter(WaterLog.log_date == log_date).delete()
+    amt = max(0, int(payload.amount_ml))
+    if amt > 0:
+        db.add(WaterLog(log_date=log_date, amount_ml=amt))
+    db.commit()
+    return {"log_date": log_date, "water_ml": amt}
+
+
+@app.delete("/api/water/{log_date}")
+def delete_water(log_date: str, db: Session = Depends(get_db)):
+    db.query(WaterLog).filter(WaterLog.log_date == log_date).delete()
+    db.commit()
+    return {"log_date": log_date, "water_ml": 0}
+
+
 # ---------- Weight ----------
 @app.get("/api/weights", response_model=list[WeightLogOut])
 def list_weights(limit: int = Query(default=90, ge=1, le=730), db: Session = Depends(get_db)):

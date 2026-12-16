@@ -465,12 +465,13 @@ function renderDay(data) {
   );
   strip.innerHTML = [quickNutrPill, ...mealPills, ...foodPills].join("");
 
-  // Today's Flat Log + Separated Weight Row at Bottom
+  // Today's Flat Log + Separated Water & Weight Rows at Bottom
   const container = document.getElementById("day-logs-container");
   const hasLogs = data.logs.length > 0;
+  const hasWater = (data.water_ml || 0) > 0;
   const hasWeight = data.weight_kg != null;
 
-  if (!hasLogs && !hasWeight) {
+  if (!hasLogs && !hasWater && !hasWeight) {
     container.innerHTML = `<div class="p-7 text-center text-sm text-slate-400 font-medium">Nothing logged yet</div>`;
     return;
   }
@@ -583,11 +584,37 @@ function renderDay(data) {
     })
     .join("");
 
+  let waterRowHtml = "";
+  if (hasWater) {
+    const waExpanded = state.expandedLogId === "water";
+    waterRowHtml = `
+      <div data-row-key="water" class="swipe-item ${hasLogs ? "border-t-2 border-sky-100/90" : ""}">
+        <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteDayWater()" onclick="event.stopPropagation(); deleteDayWater()">Delete</button>
+        <div class="swipe-content water-row px-4 py-3.5" onclick="handleRowClick('water', this)">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyan-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+            <span class="text-[15px] font-semibold text-slate-900">Water</span>
+          </div>
+          <span class="num-bold px-3 py-0.5 rounded-full text-sm font-bold bg-sky-100/80 text-sky-700">${data.water_ml} ml</span>
+        </div>
+        ${
+          waExpanded
+            ? `<div class="mt-3 pt-3 border-t border-sky-100 grid grid-cols-2 gap-2.5" onclick="event.stopPropagation()">
+                <button onclick="editDayWater(${data.water_ml})" class="btn-soft row-action-btn w-full !bg-white">Edit</button>
+                <button onclick="deleteDayWater()" class="btn-soft row-action-btn w-full !bg-white !text-rose-600 hover:!bg-rose-50">Delete</button>
+              </div>`
+            : ""
+        }
+        </div>
+      </div>`;
+  }
+
   let weightRowHtml = "";
   if (hasWeight) {
     const wExpanded = state.expandedLogId === "weight";
     weightRowHtml = `
-      <div data-row-key="weight" class="swipe-item ${hasLogs ? "border-t-2 border-emerald-100/90" : ""}">
+      <div data-row-key="weight" class="swipe-item ${hasLogs && !hasWater ? "border-t-2 border-emerald-100/90" : ""}">
         <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteDayWeight()" onclick="event.stopPropagation(); deleteDayWeight()">Delete</button>
         <div class="swipe-content weight-row px-4 py-3.5" onclick="handleRowClick('weight', this)">
         <div class="flex items-center justify-between gap-3">
@@ -609,7 +636,7 @@ function renderDay(data) {
       </div>`;
   }
 
-  container.innerHTML = foodRowsHtml + weightRowHtml;
+  container.innerHTML = foodRowsHtml + waterRowHtml + weightRowHtml;
   state.recentAddedIds.clear();
   attachSwipeHandlers(container);
 }
@@ -887,6 +914,7 @@ window.addWater = async function (ml) {
   if (state.dayData) {
     state.dayData.water_ml = Math.max(0, (state.dayData.water_ml || 0) + ml);
     renderDay(state.dayData);
+    showToast(`✓ +${ml} ml water`);
   }
   try {
     await api("/api/water", {
@@ -895,6 +923,58 @@ window.addWater = async function (ml) {
     });
   } catch (err) {
     await loadDay();
+    showToast(err.message, true);
+  }
+};
+
+window.editDayWater = function (currentMl = 0) {
+  openNumberEditModal({
+    title: "Water",
+    label: "Amount (ml)",
+    value: currentMl,
+    step: "50",
+    min: "0",
+    onSave: async (ml) => {
+      const amt = Math.max(0, Math.round(ml));
+      const prev = state.dayData ? state.dayData.water_ml : 0;
+      if (state.dayData) {
+        state.dayData.water_ml = amt;
+        state.expandedLogId = null;
+        renderDay(state.dayData);
+      }
+      showToast(`✓ Water ${amt} ml`);
+      try {
+        await api(`/api/water/${state.date}`, {
+          method: "PUT",
+          body: JSON.stringify({ log_date: state.date, amount_ml: amt }),
+        });
+      } catch (err) {
+        if (state.dayData) {
+          state.dayData.water_ml = prev;
+          renderDay(state.dayData);
+        }
+        showToast(err.message, true);
+      }
+    },
+  });
+};
+
+window.deleteDayWater = async function () {
+  const prev = state.dayData ? state.dayData.water_ml : 0;
+  animateRowExit("water", () => {
+    if (state.dayData) {
+      state.dayData.water_ml = 0;
+      state.expandedLogId = null;
+      renderDay(state.dayData);
+    }
+  });
+  try {
+    await api(`/api/water/${state.date}`, { method: "DELETE" });
+  } catch (err) {
+    if (state.dayData) {
+      state.dayData.water_ml = prev;
+      renderDay(state.dayData);
+    }
     showToast(err.message, true);
   }
 };

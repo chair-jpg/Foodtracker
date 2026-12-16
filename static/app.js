@@ -2408,6 +2408,12 @@ function renderLibraryDraft() {
   }
 
   const f = draft.food;
+  const catOptions = [
+    `<option value="">Auto (smart)</option>`,
+    ...FOOD_CATEGORIES.map(
+      (c) => `<option value="${c.key}" ${(f.category || "") === c.key ? "selected" : ""}>${escapeHtml(c.label)}</option>`
+    ),
+  ].join("");
   body.innerHTML = `
     <div class="bg-[#f5f5f7] rounded-2xl p-3.5 space-y-2.5 text-xs">
       <div class="flex items-center justify-between">
@@ -2417,6 +2423,14 @@ function renderLibraryDraft() {
         <label class="col-span-2 space-y-1">
           <span class="text-slate-500 font-medium">Name</span>
           <input id="lib-draft-name" value="${escapeHtml(f.name)}" class="input-clean w-full !bg-white font-semibold" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-slate-500 font-medium">Brand</span>
+          <input id="lib-draft-brand" value="${escapeHtml(f.brand || "")}" placeholder="e.g. Spar, Hofer" class="input-clean w-full !bg-white" />
+        </label>
+        <label class="space-y-1">
+          <span class="text-slate-500 font-medium">Default serving (g)</span>
+          <input id="lib-draft-serving" type="number" step="1" value="${f.default_serving_g}" class="input-clean w-full !bg-white" />
         </label>
         <label class="space-y-1">
           <span class="text-[#ff6b4a] font-bold">Calories (kcal / 100g)</span>
@@ -2434,10 +2448,31 @@ function renderLibraryDraft() {
           <span class="text-slate-500 font-medium">Fat (g / 100g)</span>
           <input id="lib-draft-fat" type="number" step="0.1" value="${f.fat_per_100g}" class="input-clean w-full !bg-white" />
         </label>
-        <label class="col-span-2 space-y-1">
-          <span class="text-slate-500 font-medium">Default serving (g)</span>
-          <input id="lib-draft-serving" type="number" step="1" value="${f.default_serving_g}" class="input-clean w-full !bg-white" />
-        </label>
+        <details class="col-span-2 pt-0.5">
+          <summary class="cursor-pointer text-slate-400 hover:text-slate-700 font-semibold">More details (category, aliases, fiber, sugar, sodium)</summary>
+          <div class="grid grid-cols-2 gap-2.5 mt-2">
+            <label class="col-span-2 space-y-1">
+              <span class="text-slate-500 font-medium">Category</span>
+              <select id="lib-draft-category" class="input-clean w-full !bg-white">${catOptions}</select>
+            </label>
+            <label class="col-span-2 space-y-1">
+              <span class="text-slate-500 font-medium">Aliases</span>
+              <input id="lib-draft-aliases" value="${escapeHtml(f.aliases || "")}" placeholder="Optional voice aliases" class="input-clean w-full !bg-white" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-500 font-medium">Fiber (g)</span>
+              <input id="lib-draft-fiber" type="number" step="0.1" value="${f.fiber_per_100g || 0}" class="input-clean w-full !bg-white" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-500 font-medium">Sugar (g)</span>
+              <input id="lib-draft-sugar" type="number" step="0.1" value="${f.sugar_per_100g || 0}" class="input-clean w-full !bg-white" />
+            </label>
+            <label class="col-span-2 space-y-1">
+              <span class="text-slate-500 font-medium">Sodium (mg)</span>
+              <input id="lib-draft-sodium" type="number" step="1" value="${f.sodium_mg_per_100g || 0}" class="input-clean w-full !bg-white" />
+            </label>
+          </div>
+        </details>
       </div>
     </div>`;
 }
@@ -2508,10 +2543,16 @@ async function confirmLibraryDraft() {
         body: JSON.stringify({
           ...f,
           name: document.getElementById("lib-draft-name").value.trim() || f.name,
+          brand: document.getElementById("lib-draft-brand").value.trim(),
+          category: document.getElementById("lib-draft-category").value || "",
+          aliases: document.getElementById("lib-draft-aliases").value.trim(),
           kcal_per_100g: parseFloat(document.getElementById("lib-draft-kcal").value) || 0,
           protein_per_100g: parseFloat(document.getElementById("lib-draft-protein").value) || 0,
           carbs_per_100g: parseFloat(document.getElementById("lib-draft-carbs").value) || 0,
           fat_per_100g: parseFloat(document.getElementById("lib-draft-fat").value) || 0,
+          fiber_per_100g: parseFloat(document.getElementById("lib-draft-fiber").value) || 0,
+          sugar_per_100g: parseFloat(document.getElementById("lib-draft-sugar").value) || 0,
+          sodium_mg_per_100g: parseFloat(document.getElementById("lib-draft-sodium").value) || 0,
           default_serving_g: serving,
           default_serving_label: `${serving} g`,
         }),
@@ -2545,13 +2586,18 @@ async function loadFoods(q = "") {
 
 function renderFoodRowHtml(f) {
   const expanded = state.expandedFoodId === f.id;
+  const brandClean = (f.brand || "").trim();
+  const showBrand =
+    brandClean &&
+    !/^(generic|generic de|fresh)$/i.test(brandClean) &&
+    !f.name.toLowerCase().includes(brandClean.toLowerCase());
   return `
     <div data-row-key="food-${f.id}" class="swipe-item">
       <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteFood(${f.id}, true)">Delete</button>
       <div class="swipe-content log-row px-4 py-3.5" onclick="toggleFoodExpand(${f.id}, this)">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
-            <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(f.name)}</div>
+            <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(f.name)}${showBrand ? ` <span class="text-xs font-normal text-slate-400">· ${escapeHtml(brandClean)}</span>` : ""}</div>
             <div class="text-xs font-medium text-slate-400 mt-0.5">${Math.round(f.kcal_per_100g)} kcal · <span class="text-indigo-500 font-semibold">${f.protein_per_100g}g P</span></div>
           </div>
           <button onclick="event.stopPropagation(); openQuickLogModal(${f.id})" class="pill-quick shrink-0">+ Add</button>

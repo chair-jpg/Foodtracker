@@ -525,36 +525,29 @@ function popRing(ringCircleId) {
 
 function setMacroKcalRing(totals, kcalTarget) {
   const C = RING_CIRCUMFERENCE;
-  const maskEl = document.getElementById("ring-kcal-mask");
   const totalKcal = Math.max(0, totals.kcal || 0);
+  setRing("ring-kcal", totalKcal, kcalTarget, "url(#grad-kcal)", "url(#grad-kcal-over)");
+
   const fillRatio = kcalTarget > 0 ? Math.min(1, totalKcal / kcalTarget) : 0;
   const fillLen = fillRatio * C;
-
-  // Mask gives perfectly rounded outer caps while inner segments have sharp straight divisions
-  if (maskEl) {
-    maskEl.style.opacity = fillLen <= 0.5 ? "0" : "1";
-    maskEl.style.strokeDashoffset = (C * (1 - fillRatio)).toFixed(2);
-  }
-
-  const setSeg = (id, len, offset, padStart = 0, padEnd = 0) => {
-    const el = document.getElementById(id);
+  const div1 = document.getElementById("ring-kcal-div-1");
+  const div2 = document.getElementById("ring-kcal-div-2");
+  const clearDiv = (el) => {
     if (!el) return;
-    if (len <= 0.5) {
-      el.setAttribute("stroke-dasharray", `0 ${C.toFixed(2)}`);
-      el.setAttribute("stroke-dashoffset", "0");
-      el.style.opacity = "0";
-      return;
-    }
-    el.style.opacity = "1";
-    const drawLen = len + padStart + padEnd;
-    el.setAttribute("stroke-dasharray", `${drawLen.toFixed(2)} ${C.toFixed(2)}`);
-    el.setAttribute("stroke-dashoffset", (-(offset - padStart)).toFixed(2));
+    el.setAttribute("stroke-dasharray", `0 ${C.toFixed(2)}`);
+    el.setAttribute("stroke-dashoffset", "0");
+  };
+  const placeDiv = (el, pos) => {
+    if (!el) return;
+    if (pos <= 7 || pos >= fillLen - 7) { clearDiv(el); return; }
+    const notchW = 2.4;
+    el.setAttribute("stroke-dasharray", `${notchW} ${(C - notchW).toFixed(2)}`);
+    el.setAttribute("stroke-dashoffset", (-(pos - notchW / 2)).toFixed(2));
   };
 
-  if (fillLen <= 0.5) {
-    ["ring-kcal", "ring-kcal-carbs", "ring-kcal-fat", "ring-kcal-other"].forEach((id) => setSeg(id, 0, 0));
-    const wrap = document.getElementById("bar-kcal-wrap");
-    if (wrap) wrap.style.width = "0%";
+  if (fillLen <= 16) {
+    clearDiv(div1);
+    clearDiv(div2);
     return;
   }
 
@@ -562,44 +555,17 @@ function setMacroKcalRing(totals, kcalTarget) {
   const cK = Math.max(0, (totals.carbs_g || 0) * 4);
   const fK = Math.max(0, (totals.fat_g || 0) * 9);
   const macroSum = pK + cK + fK;
-
-  let pShare = 0, cShare = 0, fShare = 0, oShare = 0;
   if (macroSum <= 0.1) {
-    oShare = 1;
-  } else if (totalKcal > macroSum * 1.05) {
-    pShare = pK / totalKcal;
-    cShare = cK / totalKcal;
-    fShare = fK / totalKcal;
-    oShare = Math.max(0, 1 - pShare - cShare - fShare);
-  } else {
-    pShare = pK / macroSum;
-    cShare = cK / macroSum;
-    fShare = fK / macroSum;
+    clearDiv(div1);
+    clearDiv(div2);
+    return;
   }
 
-  const segs = [
-    { id: "ring-kcal", barId: "bar-kcal-p", share: pShare },
-    { id: "ring-kcal-carbs", barId: "bar-kcal-c", share: cShare },
-    { id: "ring-kcal-fat", barId: "bar-kcal-f", share: fShare },
-    { id: "ring-kcal-other", barId: "bar-kcal-o", share: oShare },
-  ];
-  const active = segs.filter((s) => s.share * fillLen > 0.5);
-  const firstId = active.length ? active[0].id : null;
-  const lastId = active.length ? active[active.length - 1].id : null;
-
-  let offset = 0;
-  for (const s of segs) {
-    const len = s.share * fillLen;
-    // Extend first/last slightly into the round mask caps so both ends fill completely round
-    const padStart = s.id === firstId ? 5 : 0;
-    const padEnd = s.id === lastId ? 5 : 0;
-    setSeg(s.id, len, offset, padStart, padEnd);
-    offset += len;
-    const barSeg = document.getElementById(s.barId);
-    if (barSeg) barSeg.style.width = `${(s.share * 100).toFixed(2)}%`;
-  }
-  const wrap = document.getElementById("bar-kcal-wrap");
-  if (wrap) wrap.style.width = `${(fillRatio * 100).toFixed(1)}%`;
+  const denom = totalKcal > macroSum * 1.05 ? totalKcal : macroSum;
+  const pEnd = (pK / denom) * fillLen;
+  const cEnd = ((pK + cK) / denom) * fillLen;
+  placeDiv(div1, pEnd);
+  placeDiv(div2, cEnd);
 }
 
 function setMacroBar(barId, current, target) {
@@ -696,7 +662,7 @@ function renderDay(data) {
   const remKcalEl = document.getElementById("remaining-kcal");
   if (remKcal >= 0) {
     remKcalEl.textContent = `${remKcal} left`;
-    remKcalEl.className = "text-xs font-semibold text-rose-500 mt-0.5";
+    remKcalEl.className = "text-xs font-semibold text-orange-500 mt-0.5";
   } else {
     remKcalEl.textContent = `${Math.abs(remKcal)} over`;
     remKcalEl.className = "text-xs font-semibold text-rose-600 mt-0.5";

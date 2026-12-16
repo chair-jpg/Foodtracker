@@ -38,32 +38,16 @@
         <stop offset="100%" stop-color="#f43f5e" />
       </linearGradient>
       <linearGradient id="grad-protein" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#6366f1" />
-        <stop offset="100%" stop-color="#93c5fd" />
+        <stop offset="0%" stop-color="#4f46e5" />
+        <stop offset="100%" stop-color="#06b6d4" />
       </linearGradient>
       <linearGradient id="grad-water" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#22d3ee" />
-        <stop offset="100%" stop-color="#bae6fd" />
+        <stop offset="0%" stop-color="#06b6d4" />
+        <stop offset="100%" stop-color="#38bdf8" />
       </linearGradient>
       <linearGradient id="grad-weight" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#4ade80" />
-        <stop offset="100%" stop-color="#bef264" />
-      </linearGradient>
-      <linearGradient id="grad-macro-protein" x1="100%" y1="50%" x2="65%" y2="95%">
-        <stop offset="0%" stop-color="#6366f1" />
-        <stop offset="100%" stop-color="#a5b4fc" />
-      </linearGradient>
-      <linearGradient id="grad-macro-carbs" x1="75%" y1="95%" x2="5%" y2="50%">
-        <stop offset="0%" stop-color="#facc15" />
-        <stop offset="100%" stop-color="#fef9c3" />
-      </linearGradient>
-      <linearGradient id="grad-macro-fat" x1="5%" y1="65%" x2="60%" y2="5%">
-        <stop offset="0%" stop-color="#fb7185" />
-        <stop offset="100%" stop-color="#fecdd3" />
-      </linearGradient>
-      <linearGradient id="grad-macro-other" x1="50%" y1="0%" x2="100%" y2="50%">
-        <stop offset="0%" stop-color="#c084fc" />
-        <stop offset="100%" stop-color="#f5d0fe" />
+        <stop offset="0%" stop-color="#10b981" />
+        <stop offset="100%" stop-color="#06b6d4" />
       </linearGradient>
     </defs>
   </svg>
@@ -265,30 +249,27 @@
       <div class="today-area-rings card px-4 pt-4 pb-3 lg:p-5 space-y-2 lg:space-y-3.5">
         <div class="grid grid-cols-3 gap-2.5 sm:gap-5 items-start text-center">
 
-          <!-- KCAL Ring (Macro-Segmented Counter-Clockwise: Rounded Outer Caps, Sharp Straight Inner Cuts) -->
+          <!-- KCAL Ring (Original Single Gradient + Subtle Macro Division Notches) -->
           <div class="flex flex-col items-center">
             <div class="relative w-24 h-24 sm:w-32 sm:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <defs>
-                  <mask id="kcal-arc-mask">
-                    <circle id="ring-kcal-mask" class="ring-progress" fill="none" stroke="#ffffff" cx="60" cy="60" r="48" stroke-width="7.8" stroke-linecap="round" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                  <mask id="kcal-notch-mask">
+                    <rect x="0" y="0" width="120" height="120" fill="#ffffff" />
+                    <circle id="ring-kcal-div-1" fill="none" stroke="#000000" cx="60" cy="60" r="48" stroke-width="9" stroke-linecap="butt" stroke-dasharray="0 301.59" stroke-dashoffset="0"></circle>
+                    <circle id="ring-kcal-div-2" fill="none" stroke="#000000" cx="60" cy="60" r="48" stroke-width="9" stroke-linecap="butt" stroke-dasharray="0 301.59" stroke-dashoffset="0"></circle>
                   </mask>
                 </defs>
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
-                <circle fill="none" stroke="rgba(148,163,184,0.16)" cx="60" cy="60" r="48" stroke-width="7.5"></circle>
-                <g mask="url(#kcal-arc-mask)">
-                  <circle id="ring-kcal" class="ring-seg" cx="60" cy="60" r="48" stroke="url(#grad-macro-protein)" stroke-width="7.5" stroke-dasharray="0 301.59" stroke-dashoffset="0"></circle>
-                  <circle id="ring-kcal-carbs" class="ring-seg" cx="60" cy="60" r="48" stroke="url(#grad-macro-carbs)" stroke-width="7.5" stroke-dasharray="0 301.59" stroke-dashoffset="0"></circle>
-                  <circle id="ring-kcal-fat" class="ring-seg" cx="60" cy="60" r="48" stroke="url(#grad-macro-fat)" stroke-width="7.5" stroke-dasharray="0 301.59" stroke-dashoffset="0"></circle>
-                  <circle id="ring-kcal-other" class="ring-seg" cx="60" cy="60" r="48" stroke="url(#grad-macro-other)" stroke-width="7.5" stroke-dasharray="0 301.59" stroke-dashoffset="0"></circle>
-                </g>
+                <circle fill="none" stroke="rgba(244,63,94,0.10)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                <circle id="ring-kcal" class="ring-progress" mask="url(#kcal-notch-mask)" cx="60" cy="60" r="48" stroke="url(#grad-kcal)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
               </svg>
               <div class="absolute inset-0 flex items-center justify-center">
                 <span id="sum-kcal" class="num-bold text-[22px] sm:text-[28px] text-slate-900 leading-none">0</span>
               </div>
             </div>
             <div class="mt-1.5 hud-label">KCAL</div>
-            <div id="remaining-kcal" class="text-xs font-semibold text-rose-500 mt-0.5">2200 left</div>
+            <div id="remaining-kcal" class="text-xs font-semibold text-orange-500 mt-0.5">2200 left</div>
           </div>
 
           <!-- Protein Ring -->
@@ -296,8 +277,8 @@
             <div class="relative w-24 h-24 sm:w-32 sm:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
-                <circle fill="none" stroke="rgba(99,102,241,0.11)" cx="60" cy="60" r="48" stroke-width="7.5"></circle>
-                <circle id="ring-protein" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-protein)" stroke-width="7.5" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                <circle fill="none" stroke="rgba(79,70,229,0.10)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                <circle id="ring-protein" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-protein)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
               </svg>
               <div class="absolute inset-0 flex items-center justify-center">
                 <span id="sum-protein" class="num-bold text-[22px] sm:text-[28px] text-slate-900 leading-none">0</span>
@@ -312,8 +293,8 @@
             <div class="relative w-24 h-24 sm:w-32 sm:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
-                <circle fill="none" stroke="rgba(34,211,238,0.13)" cx="60" cy="60" r="48" stroke-width="7.5"></circle>
-                <circle id="ring-water" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-water)" stroke-width="7.5" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                <circle fill="none" stroke="rgba(6,182,212,0.12)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                <circle id="ring-water" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-water)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
               </svg>
               <div class="absolute inset-0 flex items-center justify-center">
                 <span id="sum-water-l" class="num-bold text-[22px] sm:text-[28px] text-slate-900 leading-none">0.00</span>
@@ -336,56 +317,49 @@
                 <span class="font-medium text-slate-600">KCAL</span>
                 <span class="font-semibold text-slate-900"><span id="bar-kcal-val">0</span> <span class="font-normal text-slate-400">/ <span id="goal-kcal">2200</span></span></span>
               </div>
-              <div class="macro-bar-track">
-                <div id="bar-kcal-wrap" class="macro-bar-glass h-full flex rounded-full overflow-hidden transition-all duration-500" style="width: 0%">
-                  <div id="bar-kcal-p" class="h-full bg-gradient-to-r from-indigo-500 to-indigo-300" style="width: 0%"></div>
-                  <div id="bar-kcal-c" class="h-full bg-gradient-to-r from-yellow-400 to-yellow-200" style="width: 0%"></div>
-                  <div id="bar-kcal-f" class="h-full bg-gradient-to-r from-rose-400 to-rose-300" style="width: 0%"></div>
-                  <div id="bar-kcal-o" class="h-full bg-gradient-to-r from-purple-400 to-fuchsia-200" style="width: 0%"></div>
-                </div>
-              </div>
+              <div class="macro-bar-track"><div id="bar-kcal" class="macro-bar-fill bg-gradient-to-r from-rose-500 to-orange-400" style="width: 0%"></div></div>
             </div>
             <div class="space-y-1">
               <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
-                <span class="inline-flex items-center gap-1.5 font-medium text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>Protein</span>
+                <span class="font-medium text-slate-600">Protein</span>
                 <span class="font-semibold text-slate-900"><span id="bar-protein-val">0</span> <span class="font-normal text-slate-400">/ <span id="goal-protein">160</span> g</span></span>
               </div>
-              <div class="macro-bar-track"><div id="bar-protein" class="macro-bar-fill bg-gradient-to-r from-indigo-500 to-blue-300" style="width: 0%"></div></div>
+              <div class="macro-bar-track"><div id="bar-protein" class="macro-bar-fill bg-gradient-to-r from-indigo-600 to-cyan-500" style="width: 0%"></div></div>
             </div>
             <div class="space-y-1">
               <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
-                <span class="inline-flex items-center gap-1.5 font-medium text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-yellow-300"></span>Carbs</span>
+                <span class="font-medium text-slate-600">Carbs</span>
                 <span class="font-semibold text-slate-900"><span id="sum-carbs">0</span> <span class="font-normal text-slate-400">/ <span id="goal-carbs">250</span> g</span></span>
               </div>
-              <div class="macro-bar-track"><div id="bar-carbs" class="macro-bar-fill bg-gradient-to-r from-yellow-400 to-yellow-200" style="width: 0%"></div></div>
+              <div class="macro-bar-track"><div id="bar-carbs" class="macro-bar-fill bg-gradient-to-r from-amber-500 to-yellow-400" style="width: 0%"></div></div>
             </div>
             <div class="space-y-1">
               <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
-                <span class="inline-flex items-center gap-1.5 font-medium text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>Fat</span>
+                <span class="font-medium text-slate-600">Fat</span>
                 <span class="font-semibold text-slate-900"><span id="sum-fat">0</span> <span class="font-normal text-slate-400">/ <span id="goal-fat">70</span> g</span></span>
               </div>
-              <div class="macro-bar-track"><div id="bar-fat" class="macro-bar-fill bg-gradient-to-r from-rose-400 to-rose-300" style="width: 0%"></div></div>
+              <div class="macro-bar-track"><div id="bar-fat" class="macro-bar-fill bg-gradient-to-r from-pink-500 to-rose-400" style="width: 0%"></div></div>
             </div>
             <div class="space-y-1">
               <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
-                <span class="inline-flex items-center gap-1.5 font-medium text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-green-300"></span>Fiber</span>
+                <span class="font-medium text-slate-600">Fiber</span>
                 <span class="font-semibold text-slate-900"><span id="sum-fiber">0</span> <span class="font-normal text-slate-400">/ <span id="goal-fiber">30</span> g</span></span>
               </div>
-              <div class="macro-bar-track"><div id="bar-fiber" class="macro-bar-fill bg-gradient-to-r from-green-400 to-lime-300" style="width: 0%"></div></div>
+              <div class="macro-bar-track"><div id="bar-fiber" class="macro-bar-fill bg-gradient-to-r from-green-500 to-lime-400" style="width: 0%"></div></div>
             </div>
             <div class="space-y-1">
               <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
-                <span class="inline-flex items-center gap-1.5 font-medium text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-fuchsia-400"></span>Sugar</span>
+                <span class="font-medium text-slate-600">Sugar</span>
                 <span class="font-semibold text-slate-900"><span id="sum-sugar">0</span> <span class="font-normal text-slate-400">/ <span id="goal-sugar">50</span> g</span></span>
               </div>
-              <div class="macro-bar-track"><div id="bar-sugar" class="macro-bar-fill bg-gradient-to-r from-purple-400 to-fuchsia-200" style="width: 0%"></div></div>
+              <div class="macro-bar-track"><div id="bar-sugar" class="macro-bar-fill bg-gradient-to-r from-violet-500 to-purple-400" style="width: 0%"></div></div>
             </div>
             <div class="space-y-1">
               <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
-                <span class="inline-flex items-center gap-1.5 font-medium text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-sky-300"></span>Sodium</span>
+                <span class="font-medium text-slate-600">Sodium</span>
                 <span class="font-semibold text-slate-900"><span id="sum-sodium">0</span> <span class="font-normal text-slate-400">/ <span id="goal-sodium">2300</span> mg</span></span>
               </div>
-              <div class="macro-bar-track"><div id="bar-sodium" class="macro-bar-fill bg-gradient-to-r from-sky-400 to-sky-200" style="width: 0%"></div></div>
+              <div class="macro-bar-track"><div id="bar-sodium" class="macro-bar-fill bg-gradient-to-r from-cyan-500 to-sky-400" style="width: 0%"></div></div>
             </div>
           </div>
         </div>

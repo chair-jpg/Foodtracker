@@ -930,19 +930,14 @@ html[data-theme="dark"] #transcribing-overlay {
 }
 
 .macro-bar-track {
-  height: 8px;
+  height: 5px;
   border-radius: 9999px;
-  background: rgba(148, 163, 184, 0.20);
+  background: rgba(148, 163, 184, 0.22);
   overflow: hidden;
 }
 
 html[data-theme="dark"] .macro-bar-track {
   background: rgba(148, 197, 255, 0.14);
-}
-
-.macro-bar-fill,
-.macro-bar-glass {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52);
 }
 
 .macro-bar-fill {

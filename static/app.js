@@ -620,6 +620,8 @@ function closeOpenSwipe() {
   if (_openSwipeEl) {
     _openSwipeEl.style.transform = "translateX(0px)";
     _openSwipeEl.dataset.swipeOpen = "0";
+    const parent = _openSwipeEl.closest(".swipe-item");
+    if (parent) parent.classList.remove("swipe-active");
     _openSwipeEl = null;
   }
 }
@@ -667,6 +669,8 @@ function attachSwipeHandlers(container) {
           isHoriz = Math.abs(dx) > Math.abs(dy);
         }
         if (!isHoriz) return;
+        const parent = el.closest(".swipe-item");
+        if (parent) parent.classList.add("swipe-active");
         el.classList.add("swiping");
         const nextX = Math.max(-96, Math.min(0, curX + dx));
         el.style.transform = `translateX(${nextX}px)`;
@@ -677,15 +681,18 @@ function attachSwipeHandlers(container) {
     el.addEventListener("touchend", (e) => {
       if (!isHoriz) return;
       el.classList.remove("swiping");
+      const parent = el.closest(".swipe-item");
       const dx = e.changedTouches[0].clientX - startX;
       const finalX = curX + dx;
       if (finalX < -38) {
         el.style.transform = "translateX(-88px)";
         el.dataset.swipeOpen = "1";
+        if (parent) parent.classList.add("swipe-active");
         _openSwipeEl = el;
       } else {
         el.style.transform = "translateX(0px)";
         el.dataset.swipeOpen = "0";
+        if (parent) setTimeout(() => { if (el.dataset.swipeOpen !== "1") parent.classList.remove("swipe-active"); }, 220);
         if (_openSwipeEl === el) _openSwipeEl = null;
       }
     });
@@ -1018,6 +1025,23 @@ function startEqVisualizer(stream) {
   }
 }
 
+function setFieldBusy(busy, statusText = "") {
+  const frame = document.getElementById("chat-field-frame");
+  const input = document.getElementById("chat-input");
+  const overlay = document.getElementById("field-status-overlay");
+  const label = document.getElementById("field-status-label");
+  if (busy) {
+    if (frame) frame.classList.add("is-busy");
+    if (input) input.classList.add("field-whoosh");
+    if (label && statusText) label.textContent = statusText;
+    if (overlay) overlay.classList.remove("hidden");
+  } else {
+    if (frame) frame.classList.remove("is-busy");
+    if (input) input.classList.remove("field-whoosh");
+    if (overlay) overlay.classList.add("hidden");
+  }
+}
+
 async function toggleVoiceRecording() {
   const btn = document.getElementById("voice-rec-btn");
   const label = document.getElementById("voice-rec-label");
@@ -1052,7 +1076,7 @@ async function toggleVoiceRecording() {
       label.textContent = "";
       label.classList.add("hidden");
       btn.disabled = true;
-      chatInput.classList.add("field-whoosh");
+      setFieldBusy(true, "Transcribing…");
 
       try {
         const finalMime = _mediaRecorder.mimeType || mimeType || "audio/mp4";
@@ -1085,7 +1109,7 @@ async function toggleVoiceRecording() {
         showToast(err.message, true);
       } finally {
         btn.disabled = false;
-        chatInput.classList.remove("field-whoosh");
+        setFieldBusy(false);
       }
     };
 
@@ -1124,7 +1148,7 @@ async function handleParseFood() {
 
   const btn = document.getElementById("parse-btn");
   btn.disabled = true;
-  input.classList.add("field-whoosh");
+  setFieldBusy(true, "Analyzing…");
   document.getElementById("parsed-preview").classList.add("hidden");
 
   try {
@@ -1138,7 +1162,7 @@ async function handleParseFood() {
     showToast(err.message, true);
   } finally {
     btn.disabled = false;
-    input.classList.remove("field-whoosh");
+    setFieldBusy(false);
   }
 }
 

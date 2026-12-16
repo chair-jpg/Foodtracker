@@ -156,7 +156,7 @@
     </div>
   </header>
 
-  <main class="max-w-2xl lg:max-w-6xl mx-auto px-4 lg:px-8 pt-3.5 lg:pt-6 space-y-3 lg:space-y-5">
+  <main class="max-w-2xl lg:max-w-6xl mx-auto px-4 lg:px-8 pt-3.5 lg:pt-6">
 
     <!-- ==================== TAB 1: TODAY ==================== -->
     <section id="tab-today" class="today-desktop-grid space-y-3 lg:space-y-0">
@@ -437,7 +437,7 @@
       </div>
 
       <div class="foods-area-library space-y-2">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1.5">Food Library · per 100 g</h3>
+        <h3 class="lg:hidden text-xs font-bold uppercase tracking-wider text-slate-400 px-1.5">Food Library · per 100 g</h3>
         <div id="foods-list" class="space-y-3.5"></div>
       </div>
     </section>
@@ -517,36 +517,39 @@
       <!-- Quantitative Signal Curves: 2-Column Desktop Grid -->
       <div class="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-5">
       <div class="card p-5 space-y-3 lg:col-span-2">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center justify-between gap-2 min-h-[22px]">
           <h3 class="text-sm font-semibold text-slate-900">Calories</h3>
-          <div class="flex items-center gap-3 text-[11px] mono-data text-slate-400">
+          <div id="kcal-chart-legend" class="flex items-center gap-3 text-[11px] text-slate-400 font-medium">
             <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-orange-500/30 border border-orange-500/50"></span>Daily</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-0.5 bg-orange-600"></span>Rolling avg</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-0.5 bg-orange-600"></span>Avg</span>
             <span class="inline-flex items-center gap-1.5"><span class="w-3.5 border-t border-dashed border-slate-400"></span>Target</span>
           </div>
+          <div id="kcal-chart-readout" class="hidden text-xs font-medium text-slate-600 tabular-nums"></div>
         </div>
         <div class="h-56"><canvas id="kcal-chart"></canvas></div>
       </div>
 
       <div class="card p-5 space-y-3">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center justify-between gap-2 min-h-[22px]">
           <h3 class="text-sm font-semibold text-slate-900">Protein</h3>
-          <div class="flex items-center gap-3 text-[11px] mono-data text-slate-400">
+          <div id="protein-chart-legend" class="flex items-center gap-3 text-[11px] text-slate-400 font-medium">
             <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-indigo-600/25 border border-indigo-600/50"></span>Daily</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-0.5 bg-indigo-700"></span>Rolling avg</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-0.5 bg-indigo-700"></span>Avg</span>
             <span class="inline-flex items-center gap-1.5"><span class="w-3.5 border-t border-dashed border-slate-400"></span>Target</span>
           </div>
+          <div id="protein-chart-readout" class="hidden text-xs font-medium text-slate-600 tabular-nums"></div>
         </div>
         <div class="h-52"><canvas id="protein-chart"></canvas></div>
       </div>
 
       <div class="card p-5 space-y-3">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center justify-between gap-2 min-h-[22px]">
           <h3 class="text-sm font-semibold text-slate-900">Weight</h3>
-          <div class="flex items-center gap-3 text-[11px] mono-data text-slate-400">
+          <div id="weight-chart-legend" class="flex items-center gap-3 text-[11px] text-slate-400 font-medium">
             <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full border-2 border-emerald-600 bg-white"></span>Weigh-in</span>
             <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-0.5 bg-emerald-600"></span>Trend</span>
           </div>
+          <div id="weight-chart-readout" class="hidden text-xs font-medium text-slate-600 tabular-nums"></div>
         </div>
         <div class="h-44 lg:h-52"><canvas id="weight-chart"></canvas></div>
       </div>

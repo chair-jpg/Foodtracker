@@ -1146,6 +1146,14 @@ html[data-theme="dark"] .preview-placeholder-card {
 }
 
 /* ==================== FOOD CATEGORY FILTER PILLS ==================== */
+.cat-card-header {
+  background: rgba(242, 246, 252, 0.72);
+}
+
+html[data-theme="dark"] .cat-card-header {
+  background: rgba(15, 23, 42, 0.45);
+}
+
 .cat-pill {
   flex-shrink: 0;
   padding: 0.38rem 0.8rem;

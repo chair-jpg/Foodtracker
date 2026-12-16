@@ -508,10 +508,14 @@ async function loadDay() {
   }
 }
 
+const PIECE_LABEL_RE = /\b(stück|stk\.?|ei|scheibe|scoop|riegel|bar|packung|dose|mittelgroße|piece|slice|roll|pack|can)\b/i;
+
 function getPieceWeight(foodId) {
   if (!foodId) return null;
   const f = state.foods.find((x) => x.id === foodId);
   if (!f || !f.default_serving_g || f.default_serving_g === 100) return null;
+  // Only treat as a countable piece if the serving label actually describes a piece/unit
+  if (!PIECE_LABEL_RE.test(f.default_serving_label || "")) return null;
   return f.default_serving_g;
 }
 
@@ -2839,12 +2843,12 @@ function renderFoodsList() {
     const items = buckets.get(cat.key);
     if (!items || !items.length) continue;
     sections.push(`
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between px-1.5">
+      <div class="card overflow-hidden">
+        <div class="cat-card-header px-4 py-2 flex items-center justify-between border-b border-slate-100">
           <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${escapeHtml(cat.label)}</span>
-          <span class="text-[11px] font-mono text-slate-400/80">${items.length}</span>
+          <span class="text-[11px] font-medium text-slate-400/80">${items.length} · per 100 g</span>
         </div>
-        <div class="card divide-y divide-slate-100 overflow-hidden">${items.map(renderFoodRowHtml).join("")}</div>
+        <div class="divide-y divide-slate-100">${items.map(renderFoodRowHtml).join("")}</div>
       </div>`);
   }
   list.innerHTML = sections.join("");
@@ -3331,7 +3335,8 @@ function renderAnalytics(data) {
         },
       ],
     },
-    options: smoothChartOptions(""),
+    options: smoothChartOptions("kcal", true, { key: "kcal", accent: "text-[#ff6b4a]", decimals: 0 }),
+    plugins: [chartCrosshairPlugin],
   });
 
   // Protein: Pure Continuous Spectral Waveform Signal
@@ -3379,7 +3384,8 @@ function renderAnalytics(data) {
         },
       ],
     },
-    options: smoothChartOptions("g"),
+    options: smoothChartOptions("g", true, { key: "protein", accent: "text-indigo-500", decimals: 0 }),
+    plugins: [chartCrosshairPlugin],
   });
 
   // Weight: Clinical Biometric Trend Curve
@@ -3421,7 +3427,8 @@ function renderAnalytics(data) {
   state.charts.weight = new Chart(document.getElementById("weight-chart"), {
     type: "line",
     data: { labels, datasets: weightDatasets },
-    options: smoothChartOptions("kg", false),
+    options: smoothChartOptions("kg", false, { key: "weight", accent: "text-emerald-600", decimals: 2 }),
+    plugins: [chartCrosshairPlugin],
   });
 
   // Weekly numbers (inside collapsed details)
@@ -3452,8 +3459,29 @@ function syncThemeIcons() {
   if (meta) meta.setAttribute("content", dark ? "#0f172a" : "#e6eef9");
 }
 
-function smoothChartOptions(unit, beginAtZero = true) {
+const chartCrosshairPlugin = {
+  id: "chartCrosshair",
+  afterDatasetsDraw(chart) {
+    const active = chart.tooltip && chart.tooltip.getActiveElements ? chart.tooltip.getActiveElements() : [];
+    if (!active.length) return;
+    const x = active[0].element.x;
+    const { top, bottom } = chart.chartArea;
+    const ctx = chart.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, bottom);
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = isDarkTheme() ? "rgba(148, 197, 255, 0.30)" : "rgba(15, 37, 68, 0.18)";
+    ctx.stroke();
+    ctx.restore();
+  },
+};
+
+function smoothChartOptions(unit, beginAtZero = true, readoutCfg = null) {
   const dark = isDarkTheme();
+  const fmtVal = (v, dec) => (dec > 0 ? Number(v).toFixed(dec) : Math.round(Number(v)));
   return {
     responsive: true,
     maintainAspectRatio: false,
@@ -3461,24 +3489,47 @@ function smoothChartOptions(unit, beginAtZero = true) {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: dark ? "rgba(11, 15, 25, 0.94)" : "#ffffff",
-        borderColor: dark ? "rgba(255, 255, 255, 0.12)" : "#e2e8f0",
-        borderWidth: 1,
-        titleColor: dark ? "#94a3b8" : "#64748b",
-        bodyColor: dark ? "#f8fafc" : "#0f172a",
-        titleFont: { family: "IBM Plex Mono, monospace", size: 11, weight: "500" },
-        bodyFont: { family: "IBM Plex Mono, monospace", size: 12, weight: "600" },
-        padding: 10,
-        cornerRadius: 10,
-        displayColors: true,
-        boxWidth: 8,
-        boxHeight: 8,
+        enabled: false,
+        external(context) {
+          if (!readoutCfg) return;
+          const legendEl = document.getElementById(`${readoutCfg.key}-chart-legend`);
+          const outEl = document.getElementById(`${readoutCfg.key}-chart-readout`);
+          if (!legendEl || !outEl) return;
+          const { tooltip } = context;
+          if (!tooltip || tooltip.opacity === 0 || !tooltip.dataPoints || !tooltip.dataPoints.length) {
+            outEl.classList.add("hidden");
+            legendEl.classList.remove("hidden");
+            return;
+          }
+          const dateLabel = tooltip.title && tooltip.title[0] ? tooltip.title[0] : "";
+          const pts = tooltip.dataPoints;
+          const primary =
+            pts.find((p) => p.dataset.label === "Daily" || p.dataset.label === "Weigh-in") || pts[0];
+          const avg = pts.find((p) => p.dataset.label === "Rolling avg" || p.dataset.label === "Trend");
+          const unitStr = unit ? ` ${unit}` : "";
+          const parts = [];
+          if (dateLabel) parts.push(`<span class="text-slate-400">${escapeHtml(dateLabel)}</span>`);
+          if (primary && primary.parsed && primary.parsed.y != null) {
+            parts.push(
+              `<span class="font-bold ${readoutCfg.accent}">${fmtVal(primary.parsed.y, readoutCfg.decimals)}${unitStr}</span>`
+            );
+          }
+          if (avg && avg.parsed && avg.parsed.y != null) {
+            const avgLabel = readoutCfg.key === "weight" ? "Trend" : "Avg";
+            parts.push(
+              `<span class="text-slate-400">${avgLabel} ${fmtVal(avg.parsed.y, readoutCfg.decimals)}${unitStr}</span>`
+            );
+          }
+          outEl.innerHTML = parts.join(` <span class="text-slate-300 mx-0.5">·</span> `);
+          legendEl.classList.add("hidden");
+          outEl.classList.remove("hidden");
+        },
       },
     },
     scales: {
       x: {
         border: { display: false },
-        ticks: { color: dark ? "#64748b" : "#94a3b8", maxTicksLimit: 7, font: { family: "IBM Plex Mono, monospace", size: 10 } },
+        ticks: { color: dark ? "#64748b" : "#94a3b8", maxTicksLimit: 7, font: { family: "Inter, sans-serif", size: 10 } },
         grid: { display: false },
       },
       y: {
@@ -3488,8 +3539,8 @@ function smoothChartOptions(unit, beginAtZero = true) {
         ticks: {
           color: dark ? "#64748b" : "#94a3b8",
           maxTicksLimit: 5,
-          font: { family: "IBM Plex Mono, monospace", size: 10 },
-          callback: (v) => (unit ? `${v} ${unit}` : v),
+          font: { family: "Inter, sans-serif", size: 10 },
+          callback: (v) => (unit && unit !== "kcal" ? `${v} ${unit}` : v),
         },
         grid: { color: dark ? "rgba(255, 255, 255, 0.05)" : "#f1f5f9", tickLength: 0 },
       },

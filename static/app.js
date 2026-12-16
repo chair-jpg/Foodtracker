@@ -665,13 +665,28 @@ function renderDay(data) {
 
 let _openSwipeEl = null;
 
+function setSwipeClosed(el) {
+  if (!el) return;
+  el.classList.remove("swiping");
+  el.style.transform = "translate3d(0px, 0, 0)";
+  el.dataset.swipeOpen = "0";
+  const parent = el.closest(".swipe-item");
+  if (parent) {
+    // Keep red background visible while row glides back over it, then hide to prevent bleed
+    clearTimeout(parent._swipeHideTimer);
+    parent._swipeHideTimer = setTimeout(() => {
+      if (el.dataset.swipeOpen !== "1" && !el.classList.contains("swiping")) {
+        parent.classList.remove("swipe-active");
+      }
+    }, 290);
+  }
+}
+
 function closeOpenSwipe() {
   if (_openSwipeEl) {
-    _openSwipeEl.style.transform = "translateX(0px)";
-    _openSwipeEl.dataset.swipeOpen = "0";
-    const parent = _openSwipeEl.closest(".swipe-item");
-    if (parent) parent.classList.remove("swipe-active");
+    const target = _openSwipeEl;
     _openSwipeEl = null;
+    setSwipeClosed(target);
   }
 }
 
@@ -691,7 +706,9 @@ function attachSwipeHandlers(container) {
   container.querySelectorAll(".swipe-content").forEach((el) => {
     let startX = 0;
     let startY = 0;
+    let startTime = 0;
     let curX = 0;
+    let lastX = 0;
     let isHoriz = null;
 
     el.addEventListener(
@@ -699,9 +716,13 @@ function attachSwipeHandlers(container) {
       (e) => {
         if (e.touches.length !== 1) return;
         if (_openSwipeEl && _openSwipeEl !== el) closeOpenSwipe();
+        const parent = el.closest(".swipe-item");
+        if (parent) clearTimeout(parent._swipeHideTimer);
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
+        startTime = Date.now();
         curX = el.dataset.swipeOpen === "1" ? -88 : 0;
+        lastX = curX;
         isHoriz = null;
       },
       { passive: true }
@@ -715,16 +736,24 @@ function attachSwipeHandlers(container) {
         const dy = e.touches[0].clientY - startY;
         if (isHoriz === null) {
           if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-          isHoriz = Math.abs(dx) > Math.abs(dy);
+          isHoriz = Math.abs(dx) > Math.abs(dy) * 1.1;
         }
         if (!isHoriz) return;
+        // Lock scroll while swiping horizontally for buttery native feel
+        e.preventDefault();
+        const raw = curX + dx;
+        // Gentle rubber-band past -88px instead of a hard stop
+        const nextX = raw > 0 ? 0 : raw < -88 ? -88 + (raw + 88) * 0.28 : raw;
+        lastX = nextX;
         const parent = el.closest(".swipe-item");
-        if (parent) parent.classList.add("swipe-active");
+        if (parent && nextX < -2) {
+          clearTimeout(parent._swipeHideTimer);
+          parent.classList.add("swipe-active");
+        }
         el.classList.add("swiping");
-        const nextX = Math.max(-96, Math.min(0, curX + dx));
-        el.style.transform = `translateX(${nextX}px)`;
+        el.style.transform = `translate3d(${nextX}px, 0, 0)`;
       },
-      { passive: true }
+      { passive: false }
     );
 
     el.addEventListener("touchend", (e) => {
@@ -732,18 +761,27 @@ function attachSwipeHandlers(container) {
       el.classList.remove("swiping");
       const parent = el.closest(".swipe-item");
       const dx = e.changedTouches[0].clientX - startX;
-      const finalX = curX + dx;
-      if (finalX < -38) {
-        el.style.transform = "translateX(-88px)";
+      const dt = Math.max(1, Date.now() - startTime);
+      const isQuickLeftFlick = dx < -22 && dt < 230;
+      const isQuickRightFlick = dx > 22 && dt < 230;
+
+      if (!isQuickRightFlick && (lastX < -40 || isQuickLeftFlick)) {
+        el.style.transform = "translate3d(-88px, 0, 0)";
         el.dataset.swipeOpen = "1";
-        if (parent) parent.classList.add("swipe-active");
+        if (parent) {
+          clearTimeout(parent._swipeHideTimer);
+          parent.classList.add("swipe-active");
+        }
         _openSwipeEl = el;
       } else {
-        el.style.transform = "translateX(0px)";
-        el.dataset.swipeOpen = "0";
-        if (parent) setTimeout(() => { if (el.dataset.swipeOpen !== "1") parent.classList.remove("swipe-active"); }, 220);
         if (_openSwipeEl === el) _openSwipeEl = null;
+        setSwipeClosed(el);
       }
+    });
+
+    el.addEventListener("touchcancel", () => {
+      if (_openSwipeEl === el) _openSwipeEl = null;
+      setSwipeClosed(el);
     });
   });
 }
@@ -1149,20 +1187,29 @@ function startFluidCanvas(canvasId = "fluid-canvas") {
   const dark = isDarkTheme();
   const ribbons = dark
     ? [
-        { c1: "rgba(56, 189, 248, 0.34)", c2: "rgba(99, 102, 241, 0.04)", amp: 14, freq: 0.014, speed: 0.011, phase: 0.0, yBase: 0.42 },
-        { c1: "rgba(129, 140, 248, 0.30)", c2: "rgba(45, 212, 191, 0.03)", amp: 18, freq: 0.010, speed: -0.0085, phase: 2.1, yBase: 0.58 },
-        { c1: "rgba(45, 212, 191, 0.26)", c2: "rgba(56, 189, 248, 0.02)", amp: 11, freq: 0.018, speed: 0.007, phase: 4.2, yBase: 0.50 },
+        { c1: "rgba(56, 189, 248, 0.58)", c2: "rgba(99, 102, 241, 0.10)", crest: "rgba(186, 230, 253, 0.55)", amp: 20, freq: 0.015, speed: 0.036, phase: 0.0, yBase: 0.42 },
+        { c1: "rgba(99, 102, 241, 0.52)", c2: "rgba(45, 212, 191, 0.08)", crest: "rgba(165, 180, 252, 0.45)", amp: 24, freq: 0.011, speed: -0.029, phase: 1.9, yBase: 0.56 },
+        { c1: "rgba(20, 184, 166, 0.46)", c2: "rgba(56, 189, 248, 0.06)", crest: "rgba(153, 246, 228, 0.42)", amp: 16, freq: 0.019, speed: 0.025, phase: 4.0, yBase: 0.50 },
       ]
     : [
-        { c1: "rgba(56, 189, 248, 0.42)", c2: "rgba(56, 189, 248, 0.02)", amp: 14, freq: 0.013, speed: 0.011, phase: 0.0, yBase: 0.44 },
-        { c1: "rgba(99, 102, 241, 0.32)", c2: "rgba(129, 140, 248, 0.02)", amp: 17, freq: 0.0095, speed: -0.0085, phase: 2.2, yBase: 0.58 },
-        { c1: "rgba(45, 212, 191, 0.34)", c2: "rgba(45, 212, 191, 0.01)", amp: 11, freq: 0.017, speed: 0.0075, phase: 4.1, yBase: 0.50 },
+        { c1: "rgba(14, 165, 233, 0.58)", c2: "rgba(56, 189, 248, 0.08)", crest: "rgba(255, 255, 255, 0.72)", amp: 20, freq: 0.014, speed: 0.036, phase: 0.0, yBase: 0.42 },
+        { c1: "rgba(79, 70, 229, 0.46)", c2: "rgba(129, 140, 248, 0.06)", crest: "rgba(199, 210, 254, 0.55)", amp: 23, freq: 0.0105, speed: -0.029, phase: 2.1, yBase: 0.56 },
+        { c1: "rgba(20, 184, 166, 0.48)", c2: "rgba(45, 212, 191, 0.05)", crest: "rgba(204, 251, 241, 0.62)", amp: 16, freq: 0.018, speed: 0.026, phase: 4.1, yBase: 0.49 },
       ];
 
   let t = 0;
   function draw() {
     ctx.clearRect(0, 0, w, h);
     t += 1;
+
+    // Traveling luminous energy sweep across the tank
+    const sweepX = ((t * 2.4) % (w + 180)) - 90;
+    const sweepGrad = ctx.createRadialGradient(sweepX, h * 0.5, 4, sweepX, h * 0.5, 110);
+    sweepGrad.addColorStop(0, dark ? "rgba(56, 189, 248, 0.28)" : "rgba(14, 165, 233, 0.24)");
+    sweepGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+    ctx.fillStyle = sweepGrad;
+    ctx.fillRect(0, 0, w, h);
+
     for (const r of ribbons) {
       const grad = ctx.createLinearGradient(0, 0, w, h);
       grad.addColorStop(0, r.c2);
@@ -1171,16 +1218,29 @@ function startFluidCanvas(canvasId = "fluid-canvas") {
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 6) {
+      const pts = [];
+      for (let x = 0; x <= w; x += 5) {
         const wave =
           Math.sin(x * r.freq + t * r.speed + r.phase) * r.amp +
-          Math.sin(x * r.freq * 0.52 - t * r.speed * 0.65 + r.phase * 1.4) * (r.amp * 0.65) +
-          Math.cos(x * r.freq * 1.35 + t * r.speed * 0.4) * (r.amp * 0.3);
-        ctx.lineTo(x, h * r.yBase + wave);
+          Math.sin(x * r.freq * 0.55 - t * r.speed * 0.72 + r.phase * 1.3) * (r.amp * 0.6) +
+          Math.cos(x * r.freq * 1.4 + t * r.speed * 0.48) * (r.amp * 0.28);
+        const y = h * r.yBase + wave;
+        pts.push([x, y]);
+        ctx.lineTo(x, y);
       }
       ctx.lineTo(w, h);
       ctx.closePath();
       ctx.fill();
+
+      // Subtle glowing liquid crest along the wave top
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]);
+        else ctx.lineTo(pts[i][0], pts[i][1]);
+      }
+      ctx.strokeStyle = r.crest;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
     }
     _fluidAnimId = requestAnimationFrame(draw);
   }

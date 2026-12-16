@@ -376,9 +376,10 @@ button {
 }
 
 .chat-field-frame.is-busy {
-  background: linear-gradient(120deg, rgba(56, 189, 248, 0.7), rgba(129, 140, 248, 0.65), rgba(45, 212, 191, 0.65), rgba(56, 189, 248, 0.7));
-  background-size: 300% 100%;
-  animation: border-flow 4s ease-in-out infinite;
+  background: linear-gradient(120deg, rgba(14, 165, 233, 0.92), rgba(79, 70, 229, 0.88), rgba(20, 184, 166, 0.88), rgba(14, 165, 233, 0.92));
+  background-size: 280% 100%;
+  animation: border-flow 2.4s ease-in-out infinite;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14), 0 8px 24px -6px rgba(56, 189, 248, 0.28);
 }
 
 @keyframes border-flow {
@@ -388,18 +389,19 @@ button {
 }
 
 .field-aurora-overlay {
-  background: rgba(244, 248, 255, 0.96);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(238, 246, 255, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 html[data-theme="dark"] .field-aurora-overlay {
-  background: rgba(10, 15, 26, 0.96);
+  background: rgba(9, 14, 26, 0.92);
 }
 
-#fluid-canvas {
-  filter: blur(8px) saturate(1.15);
-  opacity: 0.92;
+#fluid-canvas,
+#lib-fluid-canvas {
+  filter: blur(3.5px) saturate(1.38);
+  opacity: 1;
 }
 
 .aurora-orb {
@@ -504,10 +506,11 @@ html[data-theme="dark"] .field-status-text {
   animation: preview-fade-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Native iOS Swipe-Left-to-Delete Row (Single-Tap Guaranteed, Zero Red Bleed) */
+/* Native iOS Swipe-Left-to-Delete Row (Smooth Spring Physics, Zero Red Bleed) */
 .swipe-item {
   position: relative;
   overflow: hidden;
+  touch-action: pan-y;
 }
 
 .swipe-delete-bg {
@@ -515,8 +518,9 @@ html[data-theme="dark"] .field-status-text {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 88px;
-  background: #e11d48;
+  width: 112px;
+  padding-left: 24px;
+  background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
   color: #ffffff;
   font-size: 0.84rem;
   font-weight: 600;
@@ -527,7 +531,7 @@ html[data-theme="dark"] .field-status-text {
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s ease;
+  transition: opacity 0.18s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -540,7 +544,8 @@ html[data-theme="dark"] .field-status-text {
   position: relative;
   z-index: 1;
   background: #ffffff;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 

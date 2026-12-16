@@ -24,6 +24,8 @@ const state = {
   libraryDraft: null,
   isAnalyzing: false,
   isLibraryAnalyzing: false,
+  isTranscribing: false,
+  isLibraryTranscribing: false,
   expandedLogId: null, // number | "weight" | null
   expandedFoodId: null,
   expandedMealId: null,
@@ -271,7 +273,8 @@ function bindEvents() {
     clearTimeout(_chatBlurTimer);
     _chatBlurTimer = setTimeout(() => {
       const inp = document.getElementById("chat-input");
-      if (!inp.value.trim() && !state.parsedDraft && !state.isAnalyzing) {
+      const recording = _mediaRecorder && _mediaRecorder.state === "recording";
+      if (!inp.value.trim() && !state.parsedDraft && !state.isAnalyzing && !state.isTranscribing && !recording) {
         setComposerExpanded("composer-row", false);
         resetTextareaHeight(inp);
       }
@@ -339,7 +342,8 @@ function bindEvents() {
     clearTimeout(_libBlurTimer);
     _libBlurTimer = setTimeout(() => {
       const inp = document.getElementById("library-chat-input");
-      if (!inp.value.trim() && !state.libraryDraft && !state.isLibraryAnalyzing) {
+      const recording = _libMediaRecorder && _libMediaRecorder.state === "recording";
+      if (!inp.value.trim() && !state.libraryDraft && !state.isLibraryAnalyzing && !state.isLibraryTranscribing && !recording) {
         setComposerExpanded("lib-composer-row", false);
         resetTextareaHeight(inp);
       }
@@ -1541,6 +1545,7 @@ async function parseFoodText(text) {
 }
 
 async function toggleVoiceRecording() {
+  clearTimeout(_chatBlurTimer);
   const btn = document.getElementById("voice-rec-btn");
   const parseBtn = document.getElementById("parse-btn");
   const label = document.getElementById("voice-rec-label");
@@ -1576,6 +1581,7 @@ async function toggleVoiceRecording() {
       label.classList.add("hidden");
       btn.disabled = true;
       parseBtn.disabled = true;
+      state.isTranscribing = true;
       document.getElementById("parsed-preview").classList.add("hidden");
       setComposerState("transcribing", "Transcribing");
 
@@ -1613,9 +1619,14 @@ async function toggleVoiceRecording() {
         return;
       } finally {
         btn.disabled = false;
+        state.isTranscribing = false;
         if (!transcript) {
           parseBtn.disabled = false;
           setComposerState("idle");
+          if (!chatInput.value.trim() && document.activeElement !== chatInput) {
+            setComposerExpanded("composer-row", false);
+            resetTextareaHeight(chatInput);
+          }
         }
       }
 
@@ -2227,6 +2238,7 @@ async function parseLibraryText(text) {
 }
 
 async function toggleLibraryVoice() {
+  clearTimeout(_libBlurTimer);
   const btn = document.getElementById("lib-voice-btn");
   const parseBtn = document.getElementById("library-parse-btn");
   const label = document.getElementById("lib-voice-label");
@@ -2261,6 +2273,7 @@ async function toggleLibraryVoice() {
       label.classList.add("hidden");
       btn.disabled = true;
       parseBtn.disabled = true;
+      state.isLibraryTranscribing = true;
       document.getElementById("library-parsed-preview").classList.add("hidden");
       setLibraryComposerState("transcribing", "Transcribing");
 
@@ -2288,9 +2301,14 @@ async function toggleLibraryVoice() {
         return;
       } finally {
         btn.disabled = false;
+        state.isLibraryTranscribing = false;
         if (!transcript) {
           parseBtn.disabled = false;
           setLibraryComposerState("idle");
+          if (!chatInput.value.trim() && document.activeElement !== chatInput) {
+            setComposerExpanded("lib-composer-row", false);
+            resetTextareaHeight(chatInput);
+          }
         }
       }
 

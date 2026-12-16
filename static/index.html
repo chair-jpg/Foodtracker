@@ -249,20 +249,23 @@
       <div class="today-area-rings card px-4 pt-4 pb-3 lg:p-5 space-y-2 lg:space-y-3.5">
         <div class="grid grid-cols-3 gap-2.5 sm:gap-5 items-start text-center">
 
-          <!-- Calories Ring -->
+          <!-- KCAL Ring (Macro-Segmented Counter-Clockwise) -->
           <div class="flex flex-col items-center">
             <div class="relative w-24 h-24 sm:w-32 sm:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
-                <circle fill="none" stroke="rgba(244,63,94,0.10)" cx="60" cy="60" r="48" stroke-width="7"></circle>
-                <circle id="ring-kcal" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-kcal)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                <circle fill="none" stroke="rgba(148,163,184,0.16)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                <circle id="ring-kcal" class="ring-seg" cx="60" cy="60" r="48" stroke="#4f46e5" stroke-width="7" stroke-dasharray="0 301.59" stroke-dashoffset="0"></circle>
+                <circle id="ring-kcal-carbs" class="ring-seg" cx="60" cy="60" r="48" stroke="#f59e0b" stroke-width="7" stroke-dasharray="0 301.59" stroke-dashoffset="0"></circle>
+                <circle id="ring-kcal-fat" class="ring-seg" cx="60" cy="60" r="48" stroke="#f43f5e" stroke-width="7" stroke-dasharray="0 301.59" stroke-dashoffset="0"></circle>
+                <circle id="ring-kcal-other" class="ring-seg" cx="60" cy="60" r="48" stroke="#fb923c" stroke-width="7" stroke-dasharray="0 301.59" stroke-dashoffset="0"></circle>
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center">
                 <span id="sum-kcal" class="num-bold text-[20px] sm:text-[26px] text-slate-900 leading-none">0</span>
                 <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="goal-kcal">2200</span></span>
               </div>
             </div>
-            <div class="mt-1.5 hud-label">Calories</div>
+            <div class="mt-1.5 hud-label">KCAL</div>
             <div id="remaining-kcal" class="text-xs font-semibold text-[#ff6b4a] mt-0.5">2200 left</div>
           </div>
 
@@ -307,26 +310,45 @@
           <button id="toggle-details-btn" type="button" class="lg:hidden text-xs font-semibold text-slate-400 hover:text-slate-700 transition">
             More details ▾
           </button>
-          <div id="more-nutrients" class="hidden lg:!grid mt-2.5 lg:mt-0 pt-2.5 lg:pt-3.5 border-t border-slate-100 grid grid-cols-5 gap-2 text-center">
-            <div>
-              <div class="text-[11px] font-medium text-slate-400">Carbs</div>
-              <div class="text-sm font-bold text-amber-600 mt-0.5"><span id="sum-carbs">0</span>g</div>
+          <div id="more-nutrients" class="hidden lg:!block mt-2.5 lg:mt-0 pt-3 border-t border-slate-100 text-left space-y-2.5">
+            <div class="grid grid-cols-3 gap-x-3.5 gap-y-2">
+              <div class="space-y-1">
+                <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
+                  <span class="inline-flex items-center gap-1 font-medium text-slate-500"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Carbs</span>
+                  <span class="font-semibold text-slate-800"><span id="sum-carbs">0</span><span class="font-normal text-slate-400">/<span id="goal-carbs">250</span>g</span></span>
+                </div>
+                <div class="macro-bar-track"><div id="bar-carbs" class="macro-bar-fill bg-amber-500" style="width: 0%"></div></div>
+              </div>
+              <div class="space-y-1">
+                <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
+                  <span class="inline-flex items-center gap-1 font-medium text-slate-500"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Fat</span>
+                  <span class="font-semibold text-slate-800"><span id="sum-fat">0</span><span class="font-normal text-slate-400">/<span id="goal-fat">70</span>g</span></span>
+                </div>
+                <div class="macro-bar-track"><div id="bar-fat" class="macro-bar-fill bg-rose-500" style="width: 0%"></div></div>
+              </div>
+              <div class="space-y-1">
+                <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
+                  <span class="inline-flex items-center gap-1 font-medium text-slate-500"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Fiber</span>
+                  <span class="font-semibold text-slate-800"><span id="sum-fiber">0</span><span class="font-normal text-slate-400">/<span id="goal-fiber">30</span>g</span></span>
+                </div>
+                <div class="macro-bar-track"><div id="bar-fiber" class="macro-bar-fill bg-emerald-500" style="width: 0%"></div></div>
+              </div>
             </div>
-            <div>
-              <div class="text-[11px] font-medium text-slate-400">Fat</div>
-              <div class="text-sm font-bold text-rose-500 mt-0.5"><span id="sum-fat">0</span>g</div>
-            </div>
-            <div>
-              <div class="text-[11px] font-medium text-slate-400">Fiber</div>
-              <div class="text-sm font-bold text-emerald-600 mt-0.5"><span id="sum-fiber">0</span>g</div>
-            </div>
-            <div>
-              <div class="text-[11px] font-medium text-slate-400">Sugar</div>
-              <div class="text-sm font-bold text-slate-700 mt-0.5"><span id="sum-sugar">0</span>g</div>
-            </div>
-            <div>
-              <div class="text-[11px] font-medium text-slate-400">Sodium</div>
-              <div class="text-sm font-bold text-slate-700 mt-0.5"><span id="sum-sodium">0</span>mg</div>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-2 pt-0.5">
+              <div class="space-y-1">
+                <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
+                  <span class="font-medium text-slate-400">Sugar</span>
+                  <span class="font-semibold text-slate-700"><span id="sum-sugar">0</span><span class="font-normal text-slate-400"> / <span id="goal-sugar">50</span>g</span></span>
+                </div>
+                <div class="macro-bar-track"><div id="bar-sugar" class="macro-bar-fill bg-slate-400" style="width: 0%"></div></div>
+              </div>
+              <div class="space-y-1">
+                <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
+                  <span class="font-medium text-slate-400">Sodium</span>
+                  <span class="font-semibold text-slate-700"><span id="sum-sodium">0</span><span class="font-normal text-slate-400"> / <span id="goal-sodium">2300</span>mg</span></span>
+                </div>
+                <div class="macro-bar-track"><div id="bar-sodium" class="macro-bar-fill bg-slate-400" style="width: 0%"></div></div>
+              </div>
             </div>
           </div>
         </div>
@@ -479,7 +501,7 @@
                 <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="trend-goal-kcal">2200</span></span>
               </div>
             </div>
-            <div class="mt-2.5 hud-label">Calories</div>
+            <div class="mt-2.5 hud-label">KCAL</div>
             <div id="trend-diff-kcal" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
           </div>
 

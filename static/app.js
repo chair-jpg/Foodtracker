@@ -523,6 +523,61 @@ function popRing(ringCircleId) {
   wrap.classList.add("ring-pop");
 }
 
+function setMacroKcalRing(totals, kcalTarget) {
+  const C = RING_CIRCUMFERENCE;
+  const setSeg = (id, len, offset) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (len <= 0.5) {
+      el.setAttribute("stroke-dasharray", `0 ${C.toFixed(2)}`);
+      el.setAttribute("stroke-dashoffset", "0");
+      return;
+    }
+    const gap = len > 3.5 ? 1.5 : 0;
+    el.setAttribute("stroke-dasharray", `${Math.max(0, len - gap).toFixed(2)} ${C.toFixed(2)}`);
+    el.setAttribute("stroke-dashoffset", (-offset).toFixed(2));
+  };
+
+  const totalKcal = Math.max(0, totals.kcal || 0);
+  const fillRatio = kcalTarget > 0 ? Math.min(1, totalKcal / kcalTarget) : 0;
+  const fillLen = fillRatio * C;
+  if (fillLen <= 0.5) {
+    ["ring-kcal", "ring-kcal-carbs", "ring-kcal-fat", "ring-kcal-other"].forEach((id) => setSeg(id, 0, 0));
+    return;
+  }
+
+  const pK = Math.max(0, (totals.protein_g || 0) * 4);
+  const cK = Math.max(0, (totals.carbs_g || 0) * 4);
+  const fK = Math.max(0, (totals.fat_g || 0) * 9);
+  const macroSum = pK + cK + fK;
+
+  let pLen = 0, cLen = 0, fLen = 0, oLen = 0;
+  if (macroSum <= 0.1) {
+    oLen = fillLen;
+  } else if (totalKcal > macroSum * 1.05) {
+    pLen = (pK / totalKcal) * fillLen;
+    cLen = (cK / totalKcal) * fillLen;
+    fLen = (fK / totalKcal) * fillLen;
+    oLen = Math.max(0, fillLen - pLen - cLen - fLen);
+  } else {
+    pLen = (pK / macroSum) * fillLen;
+    cLen = (cK / macroSum) * fillLen;
+    fLen = (fK / macroSum) * fillLen;
+  }
+
+  setSeg("ring-kcal", pLen, 0);
+  setSeg("ring-kcal-carbs", cLen, pLen);
+  setSeg("ring-kcal-fat", fLen, pLen + cLen);
+  setSeg("ring-kcal-other", oLen, pLen + cLen + fLen);
+}
+
+function setMacroBar(barId, current, target) {
+  const el = document.getElementById(barId);
+  if (!el) return;
+  const pct = target > 0 ? Math.min(100, Math.max(0, (current / target) * 100)) : 0;
+  el.style.width = `${pct.toFixed(1)}%`;
+}
+
 function setRing(id, current, target, strokeVal, overStroke = null) {
   const el = document.getElementById(id);
   const ratio = target > 0 ? Math.min(1, Math.max(0, current / target)) : 0;
@@ -605,7 +660,7 @@ function renderDay(data) {
   state.lastTotals.kcal = newK;
 
   document.getElementById("goal-kcal").textContent = Math.round(g.kcal_target);
-  setRing("ring-kcal", t.kcal, g.kcal_target, "url(#grad-kcal)", "url(#grad-kcal-over)");
+  setMacroKcalRing(t, g.kcal_target);
   const remKcal = Math.round(g.kcal_target - t.kcal);
   const remKcalEl = document.getElementById("remaining-kcal");
   if (remKcal >= 0) {
@@ -638,12 +693,26 @@ function renderDay(data) {
   document.getElementById("goal-water-l").textContent = (g.water_ml_target / 1000).toFixed(1);
   setRing("ring-water", data.water_ml, g.water_ml_target, "url(#grad-water)");
 
-  // Secondary details
+  // Secondary details + sleek macro progress bars
   document.getElementById("sum-carbs").textContent = Math.round(t.carbs_g);
+  document.getElementById("goal-carbs").textContent = Math.round(g.carbs_g_target || 250);
+  setMacroBar("bar-carbs", t.carbs_g, g.carbs_g_target || 250);
+
   document.getElementById("sum-fat").textContent = Math.round(t.fat_g);
+  document.getElementById("goal-fat").textContent = Math.round(g.fat_g_target || 70);
+  setMacroBar("bar-fat", t.fat_g, g.fat_g_target || 70);
+
   document.getElementById("sum-fiber").textContent = t.fiber_g.toFixed(1);
-  document.getElementById("sum-sugar").textContent = t.sugar_g.toFixed(1);
+  document.getElementById("goal-fiber").textContent = Math.round(g.fiber_g_target || 30);
+  setMacroBar("bar-fiber", t.fiber_g, g.fiber_g_target || 30);
+
+  document.getElementById("sum-sugar").textContent = Math.round(t.sugar_g);
+  document.getElementById("goal-sugar").textContent = Math.round(g.sugar_g_target || 50);
+  setMacroBar("bar-sugar", t.sugar_g, g.sugar_g_target || 50);
+
   document.getElementById("sum-sodium").textContent = Math.round(t.sodium_mg);
+  document.getElementById("goal-sodium").textContent = Math.round(g.sodium_mg_target || 2300);
+  setMacroBar("bar-sodium", t.sodium_mg, g.sodium_mg_target || 2300);
 
   // Auto-adapting Quick Add pills (single horizontal swipeable row)
   const strip = document.getElementById("quick-foods-strip");

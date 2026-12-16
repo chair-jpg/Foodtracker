@@ -923,6 +923,29 @@ html[data-theme="dark"] #transcribing-overlay {
   transition: stroke-dashoffset 0.65s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.ring-seg {
+  fill: none;
+  stroke-linecap: butt;
+  transition: stroke-dasharray 0.65s cubic-bezier(0.16, 1, 0.3, 1), stroke-dashoffset 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.macro-bar-track {
+  height: 5px;
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+html[data-theme="dark"] .macro-bar-track {
+  background: rgba(148, 197, 255, 0.14);
+}
+
+.macro-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .ring-ticks {
   fill: none;
   stroke: rgba(15, 23, 42, 0.08);

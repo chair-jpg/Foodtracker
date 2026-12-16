@@ -267,3 +267,129 @@ def test_parse_food_handles_compact_library_match_without_per_100g(client: TestC
         assert item["kcal"] == round(skyr["kcal_per_100g"] * 1.5, 1)
         assert item["protein_g"] == round(skyr["protein_per_100g"] * 1.5, 1)
 
+
+def test_food_library_alphabetical_and_duplicate_protection(client: TestClient):
+    # Adding a duplicate Sojasauce (same name, generic/empty brand) updates existing instead of duplicating
+    before = [f for f in client.get("/api/foods").json() if f["name"].lower() == "sojasauce"]
+    assert len(before) == 1
+    orig_id = before[0]["id"]
+
+    res = client.post(
+        "/api/foods",
+        json={
+            "name": "Sojasauce",
+            "brand": "",
+            "kcal_per_100g": 60,
+            "protein_per_100g": 8.5,
+            "carbs_per_100g": 5.0,
+            "fat_per_100g": 0.0,
+        },
+    )
+    assert res.status_code == 201
+    assert res.json()["id"] == orig_id
+
+    # Same name with a distinct specific brand (after setting first to Kikkoman) keeps both, sorted A-Z
+    client.put(f"/api/foods/{orig_id}", json={"brand": "Kikkoman"})
+    res2 = client.post(
+        "/api/foods",
+        json={
+            "name": "Sojasauce",
+            "brand": "Spar",
+            "kcal_per_100g": 55,
+            "protein_per_100g": 7.0,
+            "carbs_per_100g": 5.0,
+            "fat_per_100g": 0.0,
+        },
+    )
+    assert res2.status_code == 201
+    assert res2.json()["id"] != orig_id
+
+    all_foods = client.get("/api/foods").json()
+    names_lower = [f["name"].lower() for f in all_foods]
+    assert names_lower == sorted(names_lower)
+    soy_items = [f for f in all_foods if f["name"].lower() == "sojasauce"]
+    assert [f["brand"] for f in soy_items] == ["Kikkoman", "Spar"]
+
+
+def test_parse_food_and_library_accept_image_payload(client: TestClient):
+    import base64
+
+    fake_img = base64.b64encode(b"\xff\xd8\xff" + b"0" * 300).decode("ascii")
+
+    # Empty text AND no image -> 400
+    bad = client.post("/api/parse-food", json={"text": "   "})
+    assert bad.status_code == 400
+
+    # Photo-only meal parse on Today
+    fake_meal = {
+        "items": [
+            {
+                "food_id": None,
+                "food_name": "Wiener Schnitzel mit Reis",
+                "grams": 320,
+                "meal_type": "dinner",
+                "kcal_per_100g": 210,
+                "protein_per_100g": 12.0,
+                "carbs_per_100g": 22.0,
+                "fat_per_100g": 8.0,
+                "notes": "restaurant plate",
+            }
+        ],
+        "water_ml": 0,
+        "weight_kg": None,
+    }
+    with patch("app.gemini_service.settings.GEMINI_API_KEY", "test-key"), patch(
+        "app.gemini_service.generate_json_with_fallback",
+        return_value=(fake_meal, "gemini-3.1-flash-lite"),
+    ) as mock_gen:
+        res = client.post(
+            "/api/parse-food",
+            json={
+                "text": "nur die Hälfte vom Reis gegessen",
+                "image_base64": f"data:image/jpeg;base64,{fake_img}",
+                "image_mime_type": "image/jpeg",
+            },
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert len(body["items"]) == 1
+        assert body["items"][0]["food_name"] == "Wiener Schnitzel mit Reis"
+        contents_arg = mock_gen.call_args[0][0]
+        assert isinstance(contents_arg, list) and len(contents_arg) == 2
+
+    # Nutrition label photo on Foods tab
+    fake_lib = {
+        "kind": "food",
+        "food": {
+            "name": "Spar Vollkorn Penne",
+            "brand": "Spar",
+            "aliases": "vollkorn penne",
+            "category": "grains",
+            "default_serving_g": 100,
+            "default_serving_label": "100 g",
+            "kcal_per_100g": 350,
+            "protein_per_100g": 13,
+            "carbs_per_100g": 66,
+            "fat_per_100g": 2.2,
+            "fiber_per_100g": 8.0,
+            "sugar_per_100g": 3.0,
+            "sodium_mg_per_100g": 0,
+        },
+        "reply": "Extracted from nutrition label.",
+    }
+    with patch("app.gemini_service.settings.GEMINI_API_KEY", "test-key"), patch(
+        "app.gemini_service.generate_json_with_fallback",
+        return_value=(fake_lib, "gemini-3.1-flash-lite"),
+    ):
+        res_lib = client.post(
+            "/api/library/parse",
+            json={
+                "text": "",
+                "image_base64": f"data:image/jpeg;base64,{fake_img}",
+                "image_mime_type": "image/jpeg",
+            },
+        )
+        assert res_lib.status_code == 200
+        assert res_lib.json()["kind"] == "food"
+        assert res_lib.json()["food"]["brand"] == "Spar"
+

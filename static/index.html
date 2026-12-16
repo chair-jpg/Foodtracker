@@ -137,7 +137,11 @@
             </div>
           </div>
           <div class="composer-actions">
-            <button id="voice-rec-btn" type="button" class="btn-soft inline-flex items-center justify-center gap-1.5 min-w-[42px] h-[42px] !px-2.5 shrink-0" title="Voice input" aria-label="Voice input">
+            <input id="chat-photo-input" type="file" accept="image/*" class="hidden" />
+            <button id="chat-photo-btn" type="button" class="btn-soft inline-flex items-center justify-center w-[40px] h-[42px] !px-0 shrink-0" title="Attach meal photo" aria-label="Attach meal photo">
+              <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </button>
+            <button id="voice-rec-btn" type="button" class="btn-soft inline-flex items-center justify-center gap-1.5 min-w-[40px] h-[42px] !px-2.5 shrink-0" title="Voice input" aria-label="Voice input">
               <svg id="voice-rec-icon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
               <span id="voice-eq" class="voice-eq hidden" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
               <span id="voice-rec-label" class="hidden text-xs font-mono font-semibold"></span>
@@ -146,6 +150,18 @@
               <span id="parse-btn-text">Add</span>
             </button>
           </div>
+        </div>
+
+        <!-- Attached Photo Preview Chip -->
+        <div id="chat-photo-preview" class="hidden flex items-center justify-between gap-2.5 photo-chip rounded-2xl px-2.5 py-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img id="chat-photo-thumb" src="" alt="Attached meal photo" class="w-11 h-11 rounded-xl object-cover shrink-0 border border-black/5" />
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-800 truncate">Photo attached</div>
+              <div class="text-[11px] text-slate-400 truncate">Add optional note or tap Add</div>
+            </div>
+          </div>
+          <button id="chat-photo-remove-btn" type="button" class="btn-soft !w-7 !h-7 !p-0 text-xs shrink-0" title="Remove photo" aria-label="Remove photo">✕</button>
         </div>
 
         <!-- Smooth Expanding Dreamy Placeholder while Gemini parses -->
@@ -311,7 +327,11 @@
             </div>
           </div>
           <div class="composer-actions">
-            <button id="lib-voice-btn" type="button" class="btn-soft inline-flex items-center justify-center gap-1.5 min-w-[42px] h-[42px] !px-2.5 shrink-0" title="Voice input" aria-label="Voice input">
+            <input id="lib-photo-input" type="file" accept="image/*" class="hidden" />
+            <button id="lib-photo-btn" type="button" class="btn-soft inline-flex items-center justify-center w-[40px] h-[42px] !px-0 shrink-0" title="Scan nutrition label photo" aria-label="Scan nutrition label photo">
+              <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </button>
+            <button id="lib-voice-btn" type="button" class="btn-soft inline-flex items-center justify-center gap-1.5 min-w-[40px] h-[42px] !px-2.5 shrink-0" title="Voice input" aria-label="Voice input">
               <svg id="lib-voice-icon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
               <span id="lib-voice-label" class="hidden text-xs font-mono font-semibold"></span>
             </button>
@@ -319,6 +339,18 @@
               <span id="library-parse-btn-text">Add</span>
             </button>
           </div>
+        </div>
+
+        <!-- Attached Photo Preview Chip (Foods) -->
+        <div id="lib-photo-preview" class="hidden flex items-center justify-between gap-2.5 photo-chip rounded-2xl px-2.5 py-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img id="lib-photo-thumb" src="" alt="Attached label photo" class="w-11 h-11 rounded-xl object-cover shrink-0 border border-black/5" />
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-800 truncate">Label photo attached</div>
+              <div class="text-[11px] text-slate-400 truncate">Add optional note or tap Add</div>
+            </div>
+          </div>
+          <button id="lib-photo-remove-btn" type="button" class="btn-soft !w-7 !h-7 !p-0 text-xs shrink-0" title="Remove photo" aria-label="Remove photo">✕</button>
         </div>
 
         <!-- Smooth Expanding Placeholder -->

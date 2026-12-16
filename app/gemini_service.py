@@ -82,17 +82,26 @@ def parse_food_input(
     *,
     audio_bytes: bytes | None = None,
     audio_mime_type: str = "audio/webm",
+    image_bytes: bytes | None = None,
+    image_mime_type: str = "image/jpeg",
 ) -> ParseFoodResponse:
     api_key = settings.GEMINI_API_KEY
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured. Add it to your .env file.")
 
     library_context, food_map = _build_library_context(db)
-    user_input_block = (
-        "USER INPUT: Listen carefully to the attached voice recording (may be German, Austrian German, English, or mixed) and parse everything they ate, drank, or weighed."
-        if audio_bytes
-        else f"USER INPUT:\n{text}"
-    )
+    clean_text = (text or "").strip()
+    if audio_bytes:
+        user_input_block = "USER INPUT: Listen carefully to the attached voice recording (may be German, Austrian German, English, or mixed) and parse everything they ate, drank, or weighed."
+    elif image_bytes:
+        note_part = f"\nUSER NOTE: {clean_text}" if clean_text else ""
+        user_input_block = (
+            "USER INPUT: Analyze the attached meal/food photo carefully. Identify every distinct food/drink item visible "
+            "and estimate realistic European portion weights in grams (accounting for any user note like 'only ate half' or 'without sauce')."
+            + note_part
+        )
+    else:
+        user_input_block = f"USER INPUT:\n{clean_text}"
     prompt = f"""Parse the user's food, plain water, and body weight input (English, German, Austrian German, or mixed) into compact JSON.
 
 RULES:
@@ -125,18 +134,24 @@ Return ONLY valid JSON:
 }}"""
 
     contents: str | list[Any] = prompt
-    if audio_bytes:
+    if audio_bytes or image_bytes:
         from google.genai import types
-        clean_mime = (audio_mime_type or "audio/webm").split(";")[0].strip()
-        contents = [prompt, types.Part.from_bytes(data=audio_bytes, mime_type=clean_mime)]
+        parts: list[Any] = [prompt]
+        if image_bytes:
+            clean_img_mime = (image_mime_type or "image/jpeg").split(";")[0].strip()
+            parts.insert(0, types.Part.from_bytes(data=image_bytes, mime_type=clean_img_mime))
+        if audio_bytes:
+            clean_audio_mime = (audio_mime_type or "audio/webm").split(";")[0].strip()
+            parts.append(types.Part.from_bytes(data=audio_bytes, mime_type=clean_audio_mime))
+        contents = parts
 
     cached = _get_cached_model(db)
     data, model_used = generate_json_with_fallback(
         contents,
         api_key=api_key,
         preferred_cached=cached,
-        require_audio=bool(audio_bytes),
-        timeout_ms=18_000,
+        require_audio=bool(audio_bytes or image_bytes),
+        timeout_ms=20_000 if image_bytes else 18_000,
         thinking_level="minimal",
     )
     _set_cached_model(db, model_used)
@@ -378,12 +393,29 @@ Return ONLY valid JSON:
     )
 
 
-def parse_library_input(db: Session, text: str) -> ParseLibraryResponse:
+def parse_library_input(
+    db: Session,
+    text: str,
+    *,
+    image_bytes: bytes | None = None,
+    image_mime_type: str = "image/jpeg",
+) -> ParseLibraryResponse:
     api_key = settings.GEMINI_API_KEY
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured. Add it to your .env file.")
 
     library_context, food_map = _build_library_context(db)
+    clean_text = (text or "").strip()
+    if image_bytes:
+        note_part = f"\nUSER NOTE: {clean_text}" if clean_text else ""
+        user_input_block = (
+            "USER INPUT: Read the attached photo (e.g. a European/German nutrition facts table or product packaging). "
+            "Extract the exact product name, brand (if visible), serving size, and exact per-100g nutrition values (kcal, protein, carbs, fat, fiber, sugar, sodium in mg — convert 1g salt = 400mg sodium)."
+            + note_part
+        )
+    else:
+        user_input_block = f"USER INPUT:\n{clean_text}"
+
     prompt = f"""You are a European/German nutrition database assistant.
 The user wants to add EITHER:
 - a single NEW FOOD item to their personal food library (kind = "food"), OR
@@ -392,10 +424,10 @@ The user wants to add EITHER:
 Decide which one the user intends and return ONLY valid JSON.
 
 RULES FOR kind = "food":
-- Always use the EXACT numbers the user gives (e.g. if they say "360 kcal and 8g protein", use 360 and 8!).
-- If the user gives values per piece/bar/serving (e.g. "1 bar is 45g and has 180 kcal and 5g protein"), convert accurately to per 100 g (`value / serving_g * 100`) and set `default_serving_g` to 45.
-- If the user does not mention per-piece weight, assume the given macros are per 100 g and set `default_serving_g` to 100 (or a typical European piece weight if clearly a single item like a bar/roll).
-- For any secondary macros not mentioned by the user (carbs, fat, fiber, sugar, sodium), set them to 0 unless the user explicitly asks to estimate them.
+- Always use the EXACT numbers from the user or the nutrition label photo (e.g. if they say "360 kcal and 8g protein", use 360 and 8!).
+- If values are per piece/bar/serving (e.g. "1 bar is 45g and has 180 kcal and 5g protein"), convert accurately to per 100 g (`value / serving_g * 100`) and set `default_serving_g` to 45.
+- If per-piece weight is not mentioned, assume the given macros are per 100 g and set `default_serving_g` to 100 (or a typical European piece weight if clearly a single item like a bar/roll).
+- For any secondary macros not mentioned or not visible on the label (carbs, fat, fiber, sugar, sodium), set them to 0 unless explicitly asked to estimate them.
 - Add helpful lowercase German/English `aliases` for voice matching.
 
 RULES FOR kind = "meal":
@@ -404,8 +436,7 @@ RULES FOR kind = "meal":
 
 {library_context}
 
-USER INPUT:
-{text}
+{user_input_block}
 
 Return ONLY valid JSON:
 {{
@@ -443,11 +474,20 @@ Return ONLY valid JSON:
   "reply": "Short 1-sentence summary"
 }}"""
 
+    contents: str | list[Any] = prompt
+    if image_bytes:
+        from google.genai import types
+        clean_img_mime = (image_mime_type or "image/jpeg").split(";")[0].strip()
+        contents = [types.Part.from_bytes(data=image_bytes, mime_type=clean_img_mime), prompt]
+
     cached = _get_cached_model(db)
     data, model_used = generate_json_with_fallback(
-        prompt,
+        contents,
         api_key=api_key,
         preferred_cached=cached,
+        require_audio=bool(image_bytes),
+        timeout_ms=20_000 if image_bytes else 18_000,
+        thinking_level="minimal",
     )
     _set_cached_model(db, model_used)
 

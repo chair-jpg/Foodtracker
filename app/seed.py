@@ -3,7 +3,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app.categories import infer_food_category
-from app.models import AppState, Food, GoalSettings, MealTemplate, MealTemplateItem
+from app.models import AppState, Food, FoodLog, GoalSettings, MealTemplate, MealTemplateItem
 
 STARTER_FOODS = [
     {
@@ -681,6 +681,63 @@ def backfill_food_categories(db: Session) -> None:
     db.commit()
 
 
+def dedupe_exact_foods(db: Session) -> int:
+    """Merge duplicate foods sharing the same normalized name (and same or generic/empty brand)."""
+    generic_brands = {"", "generic", "generic de", "generic eu", "fresh"}
+    foods = db.query(Food).order_by(Food.use_count.desc(), Food.id.asc()).all()
+    groups: dict[str, list[Food]] = {}
+    for f in foods:
+        key = " ".join((f.name or "").strip().lower().split())
+        if key:
+            groups.setdefault(key, []).append(f)
+
+    removed = 0
+    for items in groups.values():
+        if len(items) < 2:
+            continue
+        kept: list[Food] = []
+        for cand in items:
+            c_brand = " ".join((cand.brand or "").strip().lower().split())
+            match = None
+            for k in kept:
+                k_brand = " ".join((k.brand or "").strip().lower().split())
+                if k_brand == c_brand or k_brand in generic_brands or c_brand in generic_brands:
+                    match = k
+                    break
+            if match is None:
+                kept.append(cand)
+                continue
+
+            # Merge cand into match and repoint logs + meal templates
+            match.use_count = (match.use_count or 0) + (cand.use_count or 0)
+            if (match.brand or "").strip().lower() in generic_brands and c_brand not in generic_brands:
+                match.brand = cand.brand
+            if not (match.aliases or "").strip() and (cand.aliases or "").strip():
+                match.aliases = cand.aliases
+            match.is_favorite = bool(match.is_favorite or cand.is_favorite)
+
+            db.query(FoodLog).filter(FoodLog.food_id == cand.id).update({FoodLog.food_id: match.id})
+            for mt_item in db.query(MealTemplateItem).filter(MealTemplateItem.food_id == cand.id).all():
+                already = (
+                    db.query(MealTemplateItem)
+                    .filter(
+                        MealTemplateItem.template_id == mt_item.template_id,
+                        MealTemplateItem.food_id == match.id,
+                    )
+                    .first()
+                )
+                if already:
+                    db.delete(mt_item)
+                else:
+                    mt_item.food_id = match.id
+            db.delete(cand)
+            removed += 1
+
+    if removed:
+        db.commit()
+    return removed
+
+
 def ensure_defaults(db: Session) -> None:
     goals = db.get(GoalSettings, 1)
     if goals is None:
@@ -695,6 +752,7 @@ def ensure_defaults(db: Session) -> None:
             db.commit()
         seed_starter_meals(db)
         backfill_food_categories(db)
+        dedupe_exact_foods(db)
         db.add(AppState(key="starter_seeded", value="1"))
         db.add(AppState(key="burrito_v2_meal_v1", value="1"))
         db.commit()
@@ -714,5 +772,6 @@ def ensure_defaults(db: Session) -> None:
         db.add(AppState(key="burrito_v2_meal_v1", value="1"))
         db.commit()
 
-    # Auto-categorize any existing foods that don't have a category yet
+    # Auto-categorize any existing foods that don't have a category yet & merge exact duplicates
     backfill_food_categories(db)
+    dedupe_exact_foods(db)

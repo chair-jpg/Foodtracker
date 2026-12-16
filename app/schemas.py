@@ -188,9 +188,11 @@ class GoalSettingsSchema(BaseModel):
 
 # ---------- Gemini Parse & Autofill ----------
 class ParseFoodRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=2000)
+    text: str = Field(default="", max_length=2000)
     default_meal_type: MealType = "snack"
     log_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    image_base64: str | None = None
+    image_mime_type: str = Field(default="image/jpeg", max_length=80)
 
 
 class ParseAudioRequest(BaseModel):
@@ -239,7 +241,9 @@ class AutofillFoodRequest(BaseModel):
 
 
 class ParseLibraryRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=2000)
+    text: str = Field(default="", max_length=2000)
+    image_base64: str | None = None
+    image_mime_type: str = Field(default="image/jpeg", max_length=80)
 
 
 class ParsedMealIngredient(BaseModel):

@@ -24,8 +24,12 @@ const state = {
   libraryDraft: null,
   isAnalyzing: false,
   isLibraryAnalyzing: false,
+  isRecording: false,
+  isLibraryRecording: false,
   isTranscribing: false,
   isLibraryTranscribing: false,
+  pendingPhoto: null,
+  pendingLibraryPhoto: null,
   expandedLogId: null, // number | "weight" | null
   expandedFoodId: null,
   expandedMealId: null,
@@ -215,9 +219,15 @@ function bindEvents() {
     btn.textContent = hidden ? "More details ▾" : "Less details ▴";
   });
 
-  // AI Add / Parse + Native Gemini Voice Recording
+  // AI Add / Parse + Native Gemini Voice Recording + Photo Attachment
   document.getElementById("parse-btn").addEventListener("click", handleParseFood);
   document.getElementById("voice-rec-btn").addEventListener("click", toggleVoiceRecording);
+  document.getElementById("chat-photo-btn").addEventListener("click", () => {
+    clearTimeout(_chatBlurTimer);
+    document.getElementById("chat-photo-input").click();
+  });
+  document.getElementById("chat-photo-input").addEventListener("change", (e) => handlePhotoSelected(e, false));
+  document.getElementById("chat-photo-remove-btn").addEventListener("click", () => clearPendingPhoto(false));
   document.getElementById("chat-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) handleParseFood();
   });
@@ -254,6 +264,7 @@ function bindEvents() {
     _parseSeq++;
     inp.value = "";
     resetTextareaHeight(inp);
+    clearPendingPhoto(false);
     state.parsedDraft = null;
     state.isAnalyzing = false;
     syncAddButtonLabel();
@@ -274,7 +285,7 @@ function bindEvents() {
     _chatBlurTimer = setTimeout(() => {
       const inp = document.getElementById("chat-input");
       const recording = _mediaRecorder && _mediaRecorder.state === "recording";
-      if (!inp.value.trim() && !state.parsedDraft && !state.isAnalyzing && !state.isTranscribing && !recording) {
+      if (!inp.value.trim() && !state.pendingPhoto && !state.parsedDraft && !state.isAnalyzing && !state.isTranscribing && !recording) {
         setComposerExpanded("composer-row", false);
         resetTextareaHeight(inp);
       }
@@ -314,6 +325,12 @@ function bindEvents() {
   document.getElementById("autofill-btn").addEventListener("click", handleAutofillFood);
   document.getElementById("library-parse-btn").addEventListener("click", handleLibraryParse);
   document.getElementById("lib-voice-btn").addEventListener("click", toggleLibraryVoice);
+  document.getElementById("lib-photo-btn").addEventListener("click", () => {
+    clearTimeout(_libBlurTimer);
+    document.getElementById("lib-photo-input").click();
+  });
+  document.getElementById("lib-photo-input").addEventListener("change", (e) => handlePhotoSelected(e, true));
+  document.getElementById("lib-photo-remove-btn").addEventListener("click", () => clearPendingPhoto(true));
   document.getElementById("library-chat-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) handleLibraryParse();
   });
@@ -323,6 +340,7 @@ function bindEvents() {
     _libParseSeq++;
     inp.value = "";
     resetTextareaHeight(inp);
+    clearPendingPhoto(true);
     state.libraryDraft = null;
     state.isLibraryAnalyzing = false;
     syncLibraryAddLabel();
@@ -343,7 +361,7 @@ function bindEvents() {
     _libBlurTimer = setTimeout(() => {
       const inp = document.getElementById("library-chat-input");
       const recording = _libMediaRecorder && _libMediaRecorder.state === "recording";
-      if (!inp.value.trim() && !state.libraryDraft && !state.isLibraryAnalyzing && !state.isLibraryTranscribing && !recording) {
+      if (!inp.value.trim() && !state.pendingLibraryPhoto && !state.libraryDraft && !state.isLibraryAnalyzing && !state.isLibraryTranscribing && !recording) {
         setComposerExpanded("lib-composer-row", false);
         resetTextareaHeight(inp);
       }
@@ -1379,7 +1397,97 @@ function setComposerExpanded(rowId, expanded) {
 function syncAddButtonLabel() {
   const txt = document.getElementById("parse-btn-text");
   if (!txt) return;
-  txt.textContent = state.parsedDraft || state.isAnalyzing ? "Correct" : "Add";
+  if (state.isRecording) txt.textContent = "Done";
+  else if (state.parsedDraft || state.isAnalyzing) txt.textContent = "Update";
+  else txt.textContent = "Add";
+}
+
+function compressImageToDataUrl(file, maxDim = 1024, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const scale = maxDim / Math.max(width, height);
+          width = Math.max(1, Math.round(width * scale));
+          height = Math.max(1, Math.round(height * scale));
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        resolve({ dataUrl, mimeType: "image/jpeg" });
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not read image"));
+    };
+    img.src = url;
+  });
+}
+
+function clearPendingPhoto(isLibrary = false) {
+  if (isLibrary) {
+    state.pendingLibraryPhoto = null;
+    const inp = document.getElementById("lib-photo-input");
+    if (inp) inp.value = "";
+    const prev = document.getElementById("lib-photo-preview");
+    if (prev) prev.classList.add("hidden");
+    const btn = document.getElementById("lib-photo-btn");
+    if (btn) btn.classList.remove("photo-btn-active");
+    const textInp = document.getElementById("library-chat-input");
+    if (textInp && !textInp.value.trim() && !state.libraryDraft && !state.isLibraryAnalyzing && document.activeElement !== textInp) {
+      setComposerExpanded("lib-composer-row", false);
+      resetTextareaHeight(textInp);
+    }
+  } else {
+    state.pendingPhoto = null;
+    const inp = document.getElementById("chat-photo-input");
+    if (inp) inp.value = "";
+    const prev = document.getElementById("chat-photo-preview");
+    if (prev) prev.classList.add("hidden");
+    const btn = document.getElementById("chat-photo-btn");
+    if (btn) btn.classList.remove("photo-btn-active");
+    const textInp = document.getElementById("chat-input");
+    if (textInp && !textInp.value.trim() && !state.parsedDraft && !state.isAnalyzing && document.activeElement !== textInp) {
+      setComposerExpanded("composer-row", false);
+      resetTextareaHeight(textInp);
+    }
+  }
+}
+
+async function handlePhotoSelected(e, isLibrary = false) {
+  const file = e.target && e.target.files && e.target.files[0];
+  if (!file) return;
+  try {
+    const compressed = await compressImageToDataUrl(file, 1024, 0.8);
+    if (isLibrary) {
+      state.pendingLibraryPhoto = compressed;
+      const thumb = document.getElementById("lib-photo-thumb");
+      if (thumb) thumb.src = compressed.dataUrl;
+      document.getElementById("lib-photo-preview").classList.remove("hidden");
+      document.getElementById("lib-photo-btn").classList.add("photo-btn-active");
+      setComposerExpanded("lib-composer-row", true);
+    } else {
+      state.pendingPhoto = compressed;
+      const thumb = document.getElementById("chat-photo-thumb");
+      if (thumb) thumb.src = compressed.dataUrl;
+      document.getElementById("chat-photo-preview").classList.remove("hidden");
+      document.getElementById("chat-photo-btn").classList.add("photo-btn-active");
+      setComposerExpanded("composer-row", true);
+    }
+  } catch (err) {
+    showToast(err.message || "Could not load photo", true);
+  }
 }
 
 let _parseAbortCtrl = null;
@@ -1514,10 +1622,15 @@ async function parseFoodText(text) {
   setComposerState("analyzing");
 
   try {
+    const body = { text, default_meal_type: "snack", log_date: state.date };
+    if (state.pendingPhoto) {
+      body.image_base64 = state.pendingPhoto.dataUrl;
+      body.image_mime_type = state.pendingPhoto.mimeType;
+    }
     const res = await api("/api/parse-food", {
       method: "POST",
       signal: ctrl.signal,
-      body: JSON.stringify({ text, default_meal_type: "snack", log_date: state.date }),
+      body: JSON.stringify(body),
     });
     if (seq !== _parseSeq) return;
     const hasAnything =
@@ -1576,12 +1689,14 @@ async function toggleVoiceRecording() {
       clearInterval(_recTimer);
       stopEqVisualizer();
       stream.getTracks().forEach((t) => t.stop());
+      state.isRecording = false;
       btn.classList.remove("voice-recording");
       label.textContent = "";
       label.classList.add("hidden");
       btn.disabled = true;
       parseBtn.disabled = true;
       state.isTranscribing = true;
+      syncAddButtonLabel();
       document.getElementById("parsed-preview").classList.add("hidden");
       setComposerState("transcribing", "Transcribing");
 
@@ -1635,6 +1750,8 @@ async function toggleVoiceRecording() {
     };
 
     _mediaRecorder.start();
+    state.isRecording = true;
+    syncAddButtonLabel();
     setComposerExpanded("composer-row", true);
     btn.classList.add("voice-recording");
     label.classList.remove("hidden");
@@ -1656,9 +1773,13 @@ async function toggleVoiceRecording() {
 
 // ---------- AI Add / Parse ----------
 async function handleParseFood() {
+  if (_mediaRecorder && _mediaRecorder.state === "recording") {
+    _mediaRecorder.stop();
+    return;
+  }
   const input = document.getElementById("chat-input");
   const text = input.value.trim();
-  if (!text) {
+  if (!text && !state.pendingPhoto) {
     input.placeholder = "Type or tap the mic…";
     input.classList.remove("input-shake");
     void input.offsetWidth; // restart animation
@@ -1881,6 +2002,7 @@ async function confirmParsedItems() {
   // Step 1: Smoothly collapse preview card (440ms)
   state.parsedDraft = null;
   state.isAnalyzing = false;
+  clearPendingPhoto(false);
   syncAddButtonLabel();
   const chatEl = document.getElementById("chat-input");
   chatEl.value = "";
@@ -2164,7 +2286,9 @@ function abortActiveLibraryParse() {
 function syncLibraryAddLabel() {
   const txt = document.getElementById("library-parse-btn-text");
   if (!txt) return;
-  txt.textContent = state.libraryDraft || state.isLibraryAnalyzing ? "Correct" : "Add";
+  if (state.isLibraryRecording) txt.textContent = "Done";
+  else if (state.libraryDraft || state.isLibraryAnalyzing) txt.textContent = "Update";
+  else txt.textContent = "Add";
 }
 
 function setLibraryComposerState(mode, statusText = "Transcribing") {
@@ -2216,10 +2340,15 @@ async function parseLibraryText(text) {
   setLibraryComposerState("analyzing");
 
   try {
+    const body = { text };
+    if (state.pendingLibraryPhoto) {
+      body.image_base64 = state.pendingLibraryPhoto.dataUrl;
+      body.image_mime_type = state.pendingLibraryPhoto.mimeType;
+    }
     const res = await api("/api/library/parse", {
       method: "POST",
       signal: ctrl.signal,
-      body: JSON.stringify({ text }),
+      body: JSON.stringify(body),
     });
     if (seq !== _libParseSeq) return;
     state.libraryDraft = res;
@@ -2269,12 +2398,14 @@ async function toggleLibraryVoice() {
     _libMediaRecorder.onstop = async () => {
       clearInterval(_libRecTimer);
       stream.getTracks().forEach((t) => t.stop());
+      state.isLibraryRecording = false;
       btn.classList.remove("voice-recording");
       label.textContent = "";
       label.classList.add("hidden");
       btn.disabled = true;
       parseBtn.disabled = true;
       state.isLibraryTranscribing = true;
+      syncLibraryAddLabel();
       document.getElementById("library-parsed-preview").classList.add("hidden");
       setLibraryComposerState("transcribing", "Transcribing");
 
@@ -2317,6 +2448,8 @@ async function toggleLibraryVoice() {
     };
 
     _libMediaRecorder.start();
+    state.isLibraryRecording = true;
+    syncLibraryAddLabel();
     setComposerExpanded("lib-composer-row", true);
     btn.classList.add("voice-recording");
     label.classList.remove("hidden");
@@ -2336,9 +2469,13 @@ async function toggleLibraryVoice() {
 }
 
 async function handleLibraryParse() {
+  if (_libMediaRecorder && _libMediaRecorder.state === "recording") {
+    _libMediaRecorder.stop();
+    return;
+  }
   const input = document.getElementById("library-chat-input");
   const text = input.value.trim();
-  if (!text) {
+  if (!text && !state.pendingLibraryPhoto) {
     input.placeholder = "Type or tap the mic…";
     input.classList.remove("input-shake");
     void input.offsetWidth;
@@ -2561,6 +2698,7 @@ async function confirmLibraryDraft() {
     }
     state.libraryDraft = null;
     state.isLibraryAnalyzing = false;
+    clearPendingPhoto(true);
     syncLibraryAddLabel();
     const libEl = document.getElementById("library-chat-input");
     libEl.value = "";
@@ -2645,6 +2783,14 @@ window.selectFoodCategory = function (cat) {
   renderFoodsList();
 };
 
+function sortFoodsAlpha(items) {
+  return [...items].sort((a, b) => {
+    const byName = (a.name || "").localeCompare(b.name || "", "de", { sensitivity: "base" });
+    if (byName !== 0) return byName;
+    return (a.brand || "").localeCompare(b.brand || "", "de", { sensitivity: "base" });
+  });
+}
+
 function renderFoodsList() {
   const list = document.getElementById("foods-list");
   renderFoodCategoryPills();
@@ -2654,18 +2800,19 @@ function renderFoodsList() {
     return;
   }
 
+  const sortedFoods = sortFoodsAlpha(state.foods);
   const searchVal = (document.getElementById("food-search")?.value || "").trim();
 
   // When searching, show a flat instant-results card across all categories
   if (searchVal) {
-    list.innerHTML = `<div class="card divide-y divide-slate-100 overflow-hidden">${state.foods.map(renderFoodRowHtml).join("")}</div>`;
+    list.innerHTML = `<div class="card divide-y divide-slate-100 overflow-hidden">${sortedFoods.map(renderFoodRowHtml).join("")}</div>`;
     attachSwipeHandlers(list);
     return;
   }
 
   // If a specific category pill is selected, show just that category's card
   if (state.foodCategory !== "all") {
-    const filtered = state.foods.filter((f) => (f.category || "other") === state.foodCategory);
+    const filtered = sortedFoods.filter((f) => (f.category || "other") === state.foodCategory);
     if (!filtered.length) {
       state.foodCategory = "all";
       renderFoodCategoryPills();
@@ -2676,10 +2823,10 @@ function renderFoodsList() {
     }
   }
 
-  // "All" view: grouped cleanly by category
+  // "All" view: grouped cleanly by category, sorted A–Z within each group
   const buckets = new Map();
   FOOD_CATEGORIES.forEach((c) => buckets.set(c.key, []));
-  state.foods.forEach((f) => {
+  sortedFoods.forEach((f) => {
     const key = buckets.has(f.category) ? f.category : "other";
     buckets.get(key).push(f);
   });

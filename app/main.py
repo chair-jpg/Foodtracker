@@ -160,6 +160,14 @@ def logout(response: Response):
 
 
 # ---------- Foods (Personal Library) ----------
+def _norm_food_key(value: str | None) -> str:
+    return " ".join((value or "").strip().lower().split())
+
+
+def _is_generic_brand(brand: str | None) -> bool:
+    return _norm_food_key(brand) in {"", "generic", "generic de", "generic eu", "fresh"}
+
+
 @app.get("/api/foods", response_model=list[FoodOut])
 def list_foods(q: str = "", db: Session = Depends(get_db)):
     query = db.query(Food)
@@ -168,12 +176,14 @@ def list_foods(q: str = "", db: Session = Depends(get_db)):
         query = query.filter(
             Food.name.ilike(like) | Food.brand.ilike(like) | Food.aliases.ilike(like)
         )
-    return query.order_by(Food.is_favorite.desc(), Food.use_count.desc(), Food.name.asc()).all()
+    return query.order_by(func.lower(Food.name).asc(), func.lower(Food.brand).asc(), Food.id.asc()).all()
 
 
 @app.post("/api/foods", response_model=FoodOut, status_code=201)
 def create_food(payload: FoodCreate, db: Session = Depends(get_db)):
     data = payload.model_dump()
+    data["name"] = data["name"].strip()
+    data["brand"] = data.get("brand", "").strip()
     cat = normalize_category(data.get("category"))
     if not cat:
         cat = infer_food_category(
@@ -186,6 +196,29 @@ def create_food(payload: FoodCreate, db: Session = Depends(get_db)):
             data.get("fat_per_100g", 0.0),
         )
     data["category"] = cat
+
+    # Prevent exact duplicates (same normalized name + same or generic/empty brand)
+    norm_name = _norm_food_key(data["name"])
+    norm_brand = _norm_food_key(data["brand"])
+    existing_candidates = db.query(Food).filter(func.lower(func.trim(Food.name)) == norm_name).all()
+    duplicate = None
+    for cand in existing_candidates:
+        c_brand = _norm_food_key(cand.brand)
+        if c_brand == norm_brand or _is_generic_brand(cand.brand) or _is_generic_brand(data["brand"]):
+            duplicate = cand
+            break
+
+    if duplicate is not None:
+        for k, v in data.items():
+            if k == "brand" and _is_generic_brand(v) and not _is_generic_brand(duplicate.brand):
+                continue
+            if k == "aliases" and not v and duplicate.aliases:
+                continue
+            setattr(duplicate, k, v)
+        db.commit()
+        db.refresh(duplicate)
+        return duplicate
+
     food = Food(**data)
     db.add(food)
     db.commit()
@@ -758,11 +791,36 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
     }
 
 
+def _decode_optional_image(image_base64: str | None) -> bytes | None:
+    if not image_base64:
+        return None
+    raw_b64 = image_base64.split(",")[-1].strip()
+    if not raw_b64:
+        return None
+    img_bytes = base64.b64decode(raw_b64)
+    if len(img_bytes) < 100:
+        raise ValueError("Image was too small or invalid")
+    if len(img_bytes) > 6 * 1024 * 1024:
+        raise ValueError("Image is too large (max 6 MB)")
+    return img_bytes
+
+
 # ---------- Gemini AI Parse ----------
 @app.post("/api/parse-food", response_model=ParseFoodResponse)
 def api_parse_food(payload: ParseFoodRequest, db: Session = Depends(get_db)):
     try:
-        return parse_food_input(db, payload.text, default_meal_type=payload.default_meal_type)
+        image_bytes = _decode_optional_image(payload.image_base64)
+        if not payload.text.strip() and not image_bytes:
+            raise HTTPException(status_code=400, detail="Provide text or an image")
+        return parse_food_input(
+            db,
+            payload.text,
+            default_meal_type=payload.default_meal_type,
+            image_bytes=image_bytes,
+            image_mime_type=payload.image_mime_type,
+        )
+    except HTTPException:
+        raise
     except Exception as exc:
         LOG.exception("Gemini parse failed")
         raise HTTPException(status_code=502, detail=str(exc))
@@ -808,7 +866,17 @@ def api_transcribe_audio(payload: ParseAudioRequest, db: Session = Depends(get_d
 @app.post("/api/library/parse", response_model=ParseLibraryResponse)
 def api_parse_library(payload: ParseLibraryRequest, db: Session = Depends(get_db)):
     try:
-        return parse_library_input(db, payload.text)
+        image_bytes = _decode_optional_image(payload.image_base64)
+        if not payload.text.strip() and not image_bytes:
+            raise HTTPException(status_code=400, detail="Provide text or an image")
+        return parse_library_input(
+            db,
+            payload.text,
+            image_bytes=image_bytes,
+            image_mime_type=payload.image_mime_type,
+        )
+    except HTTPException:
+        raise
     except Exception as exc:
         LOG.exception("Gemini library parse failed")
         raise HTTPException(status_code=502, detail=str(exc))

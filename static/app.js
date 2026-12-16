@@ -523,7 +523,7 @@ function renderDay(data) {
         const isFresh = entry.items.some((x) => state.recentAddedIds.has(x.id));
         return `
           <div data-row-key="${entry.key}" class="swipe-item ${isFresh ? "row-enter" : ""}">
-            <button type="button" class="swipe-delete-bg" ontouchend='event.preventDefault(); event.stopPropagation(); deleteLogGroup(${idsJson}, "${entry.key}")' onclick='event.stopPropagation(); deleteLogGroup(${idsJson}, "${entry.key}")'>Delete</button>
+            <button type="button" class="swipe-delete-bg" onclick='event.stopPropagation(); deleteLogGroup(${idsJson}, "${entry.key}")'>Delete</button>
             <div class="swipe-content log-row px-4 py-3.5" onclick="handleRowClick('${entry.key}', this)">
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
@@ -574,7 +574,7 @@ function renderDay(data) {
       const isFresh = state.recentAddedIds.has(item.id);
       return `
         <div data-row-key="log-${item.id}" class="swipe-item ${isFresh ? "row-enter" : ""}">
-          <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteLog(${item.id})" onclick="event.stopPropagation(); deleteLog(${item.id})">Delete</button>
+          <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteLog(${item.id})">Delete</button>
           <div class="swipe-content log-row px-4 py-3.5" onclick="handleRowClick(${item.id}, this)">
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
@@ -611,7 +611,7 @@ function renderDay(data) {
     const waExpanded = state.expandedLogId === "water";
     waterRowHtml = `
       <div data-row-key="water" class="swipe-item ${hasLogs ? "border-t-2 border-sky-100/90" : ""}">
-        <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteDayWater()" onclick="event.stopPropagation(); deleteDayWater()">Delete</button>
+        <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteDayWater()">Delete</button>
         <div class="swipe-content water-row px-4 py-3.5" onclick="handleRowClick('water', this)">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
@@ -637,7 +637,7 @@ function renderDay(data) {
     const wExpanded = state.expandedLogId === "weight";
     weightRowHtml = `
       <div data-row-key="weight" class="swipe-item ${hasLogs && !hasWater ? "border-t-2 border-emerald-100/90" : ""}">
-        <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteDayWeight()" onclick="event.stopPropagation(); deleteDayWeight()">Delete</button>
+        <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteDayWeight()">Delete</button>
         <div class="swipe-content weight-row px-4 py-3.5" onclick="handleRowClick('weight', this)">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
@@ -703,7 +703,40 @@ window.handleRowClick = function (id, el) {
 };
 
 function attachSwipeHandlers(container) {
-  container.querySelectorAll(".swipe-content").forEach((el) => {
+  container.querySelectorAll(".swipe-item").forEach((item) => {
+    const el = item.querySelector(".swipe-content");
+    const delBtn = item.querySelector(".swipe-delete-bg");
+    if (!el) return;
+
+    // Guard Delete button so accidental finger lifts / drags NEVER delete
+    if (delBtn) {
+      let delStartX = 0;
+      let delStartY = 0;
+      delBtn.addEventListener(
+        "touchstart",
+        (e) => {
+          if (e.touches.length !== 1) return;
+          delStartX = e.touches[0].clientX;
+          delStartY = e.touches[0].clientY;
+        },
+        { passive: true }
+      );
+      delBtn.addEventListener("touchend", (e) => {
+        const openedAt = Number(el.dataset.swipeOpenedAt || 0);
+        const dx = Math.abs(e.changedTouches[0].clientX - delStartX);
+        const dy = Math.abs(e.changedTouches[0].clientY - delStartY);
+        // Must be clearly open, settled for >=160ms, and a stationary tap (<10px move)
+        if (el.dataset.swipeOpen !== "1" || Date.now() - openedAt < 160 || dx > 10 || dy > 10) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        delBtn.click();
+      });
+    }
+
     let startX = 0;
     let startY = 0;
     let startTime = 0;
@@ -716,8 +749,7 @@ function attachSwipeHandlers(container) {
       (e) => {
         if (e.touches.length !== 1) return;
         if (_openSwipeEl && _openSwipeEl !== el) closeOpenSwipe();
-        const parent = el.closest(".swipe-item");
-        if (parent) clearTimeout(parent._swipeHideTimer);
+        clearTimeout(item._swipeHideTimer);
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         startTime = Date.now();
@@ -735,20 +767,19 @@ function attachSwipeHandlers(container) {
         const dx = e.touches[0].clientX - startX;
         const dy = e.touches[0].clientY - startY;
         if (isHoriz === null) {
-          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-          isHoriz = Math.abs(dx) > Math.abs(dy) * 1.1;
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          isHoriz = Math.abs(dx) > Math.abs(dy) * 1.25;
         }
         if (!isHoriz) return;
         // Lock scroll while swiping horizontally for buttery native feel
         e.preventDefault();
         const raw = curX + dx;
         // Gentle rubber-band past -88px instead of a hard stop
-        const nextX = raw > 0 ? 0 : raw < -88 ? -88 + (raw + 88) * 0.28 : raw;
+        const nextX = raw > 0 ? 0 : raw < -88 ? -88 + (raw + 88) * 0.25 : raw;
         lastX = nextX;
-        const parent = el.closest(".swipe-item");
-        if (parent && nextX < -2) {
-          clearTimeout(parent._swipeHideTimer);
-          parent.classList.add("swipe-active");
+        if (nextX < -2) {
+          clearTimeout(item._swipeHideTimer);
+          item.classList.add("swipe-active");
         }
         el.classList.add("swiping");
         el.style.transform = `translate3d(${nextX}px, 0, 0)`;
@@ -759,19 +790,17 @@ function attachSwipeHandlers(container) {
     el.addEventListener("touchend", (e) => {
       if (!isHoriz) return;
       el.classList.remove("swiping");
-      const parent = el.closest(".swipe-item");
       const dx = e.changedTouches[0].clientX - startX;
       const dt = Math.max(1, Date.now() - startTime);
-      const isQuickLeftFlick = dx < -22 && dt < 230;
-      const isQuickRightFlick = dx > 22 && dt < 230;
+      const isQuickLeftFlick = dx < -24 && dt < 230;
+      const isQuickRightFlick = dx > 24 && dt < 230;
 
-      if (!isQuickRightFlick && (lastX < -40 || isQuickLeftFlick)) {
+      if (!isQuickRightFlick && (lastX < -42 || isQuickLeftFlick)) {
         el.style.transform = "translate3d(-88px, 0, 0)";
         el.dataset.swipeOpen = "1";
-        if (parent) {
-          clearTimeout(parent._swipeHideTimer);
-          parent.classList.add("swipe-active");
-        }
+        el.dataset.swipeOpenedAt = String(Date.now());
+        clearTimeout(item._swipeHideTimer);
+        item.classList.add("swipe-active");
         _openSwipeEl = el;
       } else {
         if (_openSwipeEl === el) _openSwipeEl = null;
@@ -2225,7 +2254,7 @@ function renderFoodRowHtml(f) {
   const expanded = state.expandedFoodId === f.id;
   return `
     <div data-row-key="food-${f.id}" class="swipe-item">
-      <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteFood(${f.id}, true)" onclick="event.stopPropagation(); deleteFood(${f.id}, true)">Delete</button>
+      <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteFood(${f.id}, true)">Delete</button>
       <div class="swipe-content log-row px-4 py-3.5" onclick="toggleFoodExpand(${f.id}, this)">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
@@ -2485,7 +2514,7 @@ function renderMealsList() {
       const summary = m.items.map((it) => `${it.grams}g ${escapeHtml(it.food_name)}`).join(" · ");
       return `
         <div data-row-key="meal-${m.id}" class="swipe-item">
-          <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteMeal(${m.id}, true)" onclick="event.stopPropagation(); deleteMeal(${m.id}, true)">Delete</button>
+          <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteMeal(${m.id}, true)">Delete</button>
           <div class="swipe-content log-row px-4 py-3.5" onclick="toggleMealExpand(${m.id}, this)">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">

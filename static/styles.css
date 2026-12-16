@@ -529,24 +529,29 @@ html[data-theme="dark"] .field-status-text {
   justify-content: center;
   border: none;
   cursor: pointer;
+  visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .swipe-item.swipe-active .swipe-delete-bg {
+  visibility: visible;
   opacity: 1;
   pointer-events: auto;
 }
 
 .swipe-content {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   background: #ffffff;
   transform: translate3d(0, 0, 0);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
+}
+
+.swipe-content.log-row:hover {
+  background: #f4f7fb;
 }
 
 .swipe-content.swiping {
@@ -555,6 +560,10 @@ html[data-theme="dark"] .field-status-text {
 
 html[data-theme="dark"] .swipe-content {
   background: #101520;
+}
+
+html[data-theme="dark"] .swipe-content.log-row:hover {
+  background: #161d2c;
 }
 
 .swipe-content.weight-row {
@@ -873,7 +882,7 @@ html[data-theme="dark"] .hud-label {
 }
 
 html[data-theme="dark"] .log-row:hover {
-  background: rgba(255, 255, 255, 0.035);
+  background: #161d2c;
 }
 
 html[data-theme="dark"] .weight-row {

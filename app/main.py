@@ -799,7 +799,7 @@ def api_transcribe_audio(payload: ParseAudioRequest, db: Session = Depends(get_d
             audio_bytes=audio_bytes,
             audio_mime_type=payload.mime_type,
         )
-        return {"text": transcript, "model_used": model_used}
+        return {"text": transcript, "transcript": transcript, "model_used": model_used}
     except Exception as exc:
         LOG.exception("Gemini audio transcribe failed")
         raise HTTPException(status_code=502, detail=str(exc))

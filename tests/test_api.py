@@ -213,3 +213,57 @@ def test_quick_empty_entry_and_smart_quick_add(client: TestClient):
     assert data["kcal"] == 450.0
     assert data["protein_g"] == 35.0
 
+
+def test_transcribe_audio_returns_text_and_transcript_with_minimal_thinking(client: TestClient):
+    import base64
+
+    fake_audio = base64.b64encode(b"0" * 300).decode("ascii")
+    with patch("app.gemini_service.settings.GEMINI_API_KEY", "test-key"), patch(
+        "app.gemini_service.generate_json_with_fallback",
+        return_value=({"text": "250g Skyr und eine Banane"}, "gemini-3.1-flash-lite"),
+    ) as mock_gen:
+        res = client.post(
+            "/api/transcribe-audio",
+            json={"audio_base64": f"data:audio/webm;base64,{fake_audio}", "mime_type": "audio/webm"},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["text"] == "250g Skyr und eine Banane"
+        assert body["transcript"] == "250g Skyr und eine Banane"
+        assert body["model_used"] == "gemini-3.1-flash-lite"
+        _, kwargs = mock_gen.call_args
+        assert kwargs["thinking_level"] == "minimal"
+        assert kwargs["require_audio"] is True
+
+
+def test_parse_food_handles_compact_library_match_without_per_100g(client: TestClient):
+    foods = client.get("/api/foods").json()
+    skyr = next(f for f in foods if "Skyr" in f["name"])
+
+    compact_payload = {
+        "items": [
+            {
+                "food_id": skyr["id"],
+                "food_name": "Skyr",
+                "grams": 150,
+                "meal_type": "breakfast",
+                "notes": "",
+            }
+        ],
+        "water_ml": 0,
+        "weight_kg": None,
+    }
+
+    with patch("app.gemini_service.settings.GEMINI_API_KEY", "test-key"), patch(
+        "app.gemini_service.generate_json_with_fallback",
+        return_value=(compact_payload, "gemini-3.1-flash-lite"),
+    ):
+        res = client.post("/api/parse-food", json={"text": "150g Skyr", "default_meal_type": "breakfast"})
+        assert res.status_code == 200
+        body = res.json()
+        assert len(body["items"]) == 1
+        item = body["items"][0]
+        assert item["source"] == "ai_matched"
+        assert item["kcal"] == round(skyr["kcal_per_100g"] * 1.5, 1)
+        assert item["protein_g"] == round(skyr["protein_per_100g"] * 1.5, 1)
+

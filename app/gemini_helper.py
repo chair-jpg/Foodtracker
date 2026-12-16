@@ -11,11 +11,15 @@ import json
 import logging
 import os
 import re
+import time
 from typing import Any
 
 LOG = logging.getLogger(__name__)
 
 GEMINI_MAX_CANDIDATES = 5
+_CLIENT_CACHE: dict[tuple[str, int], Any] = {}
+_DISCOVERY_CACHE: dict[str, tuple[float, list[str]]] = {}
+_DISCOVERY_TTL_SEC = 600.0
 
 EXCLUDED_MODEL_MARKERS = (
     "pro",
@@ -104,7 +108,13 @@ def discover_gemini_models(
     return ordered
 
 
-def build_gemini_config(types: Any, model_name: str, response_schema: Any = None) -> Any:
+def build_gemini_config(
+    types: Any,
+    model_name: str,
+    response_schema: Any = None,
+    thinking_level: str = "low",
+    max_output_tokens: int | None = None,
+) -> Any:
     """Build GenerateContentConfig tailored to the selected model's capabilities."""
     lower = model_name.lower()
     if lower.startswith("gemma-"):
@@ -113,7 +123,7 @@ def build_gemini_config(types: Any, model_name: str, response_schema: Any = None
     if re.search(r"gemini-2\.5", lower):
         thinking_cfg = types.ThinkingConfig(thinking_budget=0)
     else:
-        thinking_cfg = types.ThinkingConfig(thinking_level="low")
+        thinking_cfg = types.ThinkingConfig(thinking_level=thinking_level)
 
     kwargs: dict[str, Any] = {
         "response_mime_type": "application/json",
@@ -121,6 +131,8 @@ def build_gemini_config(types: Any, model_name: str, response_schema: Any = None
     }
     if response_schema is not None:
         kwargs["response_schema"] = response_schema
+    if max_output_tokens is not None:
+        kwargs["max_output_tokens"] = max_output_tokens
     return types.GenerateContentConfig(**kwargs)
 
 
@@ -149,14 +161,42 @@ def parse_json_response(text: str | None) -> Any:
         return json.loads(raw[start : end + 1])
 
 
+def _get_cached_client(api_key: str, timeout_ms: int) -> tuple[Any, Any]:
+    from google import genai
+    from google.genai import types
+
+    cache_key = (api_key, timeout_ms)
+    client = _CLIENT_CACHE.get(cache_key)
+    if client is None:
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=timeout_ms),
+        )
+        _CLIENT_CACHE[cache_key] = client
+    return client, types
+
+
+def _get_discovered_models_cached(client: Any, api_key: str) -> list[str]:
+    now = time.monotonic()
+    cached = _DISCOVERY_CACHE.get(api_key)
+    if cached and (now - cached[0]) < _DISCOVERY_TTL_SEC:
+        return list(cached[1])
+    models = discover_gemini_models(client, preferred_cached="")
+    if models:
+        _DISCOVERY_CACHE[api_key] = (now, models)
+    return models
+
+
 def generate_json_with_fallback(
     prompt: str | list[Any],
     *,
     api_key: str | None = None,
     preferred_cached: str = "",
     response_schema: Any = None,
-    timeout_ms: int = 30_000,
+    timeout_ms: int = 18_000,
     require_audio: bool = False,
+    thinking_level: str = "low",
+    max_output_tokens: int | None = None,
 ) -> tuple[Any, str]:
     """Call Gemini with automatic model discovery & fallback, returning (parsed_json, model_name).
 
@@ -164,20 +204,20 @@ def generate_json_with_fallback(
     Persist the returned `model_name` in your app's state/DB and pass it back as
     `preferred_cached` on subsequent calls to hit the working model first.
     """
-    from google import genai
-    from google.genai import types
-
     key = api_key or os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not set")
 
-    client = genai.Client(
-        api_key=key,
-        http_options=types.HttpOptions(timeout=timeout_ms),
-    )
+    client, types = _get_cached_client(key, timeout_ms)
 
     def _try_model(model_name: str) -> tuple[Any, str]:
-        gen_config = build_gemini_config(types, model_name, response_schema=response_schema)
+        gen_config = build_gemini_config(
+            types,
+            model_name,
+            response_schema=response_schema,
+            thinking_level=thinking_level,
+            max_output_tokens=max_output_tokens,
+        )
         try:
             response = client.models.generate_content(
                 model=model_name,
@@ -192,6 +232,8 @@ def generate_json_with_fallback(
                 fallback_kwargs: dict[str, Any] = {"response_mime_type": "application/json"}
                 if response_schema is not None and not model_name.lower().startswith("gemma-"):
                     fallback_kwargs["response_schema"] = response_schema
+                if max_output_tokens is not None:
+                    fallback_kwargs["max_output_tokens"] = max_output_tokens
                 response = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
@@ -219,7 +261,7 @@ def generate_json_with_fallback(
                 raise RuntimeError(f"Gemini authentication error ({preferred_cached}): {message}") from exc
 
     model_names = [
-        m for m in discover_gemini_models(client, preferred_cached="")
+        m for m in _get_discovered_models_cached(client, key)
         if m != preferred_cached and (not require_audio or not m.lower().startswith("gemma-"))
     ]
     if not model_names:

@@ -382,6 +382,36 @@ button {
   box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14), 0 8px 24px -6px rgba(56, 189, 248, 0.28);
 }
 
+.chat-field-frame.is-analyzing {
+  background: linear-gradient(120deg, rgba(14, 165, 233, 0.55), rgba(79, 70, 229, 0.50), rgba(20, 184, 166, 0.50), rgba(14, 165, 233, 0.55));
+  background-size: 260% 100%;
+  animation: border-flow 2.8s ease-in-out infinite;
+  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.09);
+}
+
+.placeholder-status-label {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #475569;
+  animation: calm-breathe 2.2s ease-in-out infinite;
+}
+
+html[data-theme="dark"] .placeholder-status-label {
+  color: #cbd5e1;
+}
+
+@keyframes transcript-reveal {
+  0% { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+
+.transcript-reveal {
+  animation: transcript-reveal 0.24s ease-out;
+}
+
 @keyframes border-flow {
   0% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }

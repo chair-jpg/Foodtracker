@@ -249,6 +249,10 @@ function bindEvents() {
     if (inp.placeholder !== "What did you eat? (or log your weight)") {
       inp.placeholder = "What did you eat? (or log your weight)";
     }
+    const parseBtn = document.getElementById("parse-btn");
+    if (parseBtn && parseBtn.disabled && inp.value.trim()) {
+      parseBtn.disabled = false;
+    }
     if (!inp.value.trim() && !state.parsedDraft) syncAddButtonLabel();
   });
 
@@ -278,6 +282,10 @@ function bindEvents() {
     const inp = document.getElementById("library-chat-input");
     if (inp.placeholder !== "Describe a food or meal to add...") {
       inp.placeholder = "Describe a food or meal to add...";
+    }
+    const libBtn = document.getElementById("library-parse-btn");
+    if (libBtn && libBtn.disabled && inp.value.trim()) {
+      libBtn.disabled = false;
     }
     if (!inp.value.trim() && !state.libraryDraft) syncLibraryAddLabel();
   });
@@ -1282,30 +1290,131 @@ function syncAddButtonLabel() {
   txt.textContent = state.parsedDraft ? "Correct" : "Add";
 }
 
-function setFieldBusy(busy, statusText = "") {
+let _parseAbortCtrl = null;
+let _parseSeq = 0;
+
+function abortActiveParse() {
+  if (_parseAbortCtrl) {
+    _parseAbortCtrl.abort();
+    _parseAbortCtrl = null;
+  }
+}
+
+async function getSpeechStream() {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    });
+  } catch {
+    return await navigator.mediaDevices.getUserMedia({ audio: true });
+  }
+}
+
+function createSpeechRecorder(stream) {
+  const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac"];
+  const mimeType = preferredTypes.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+  const opts = mimeType ? { mimeType, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 };
+  try {
+    return { recorder: new MediaRecorder(stream, opts), mimeType };
+  } catch {
+    return { recorder: mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream), mimeType };
+  }
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function revealTranscriptInInput(el, text) {
+  el.value = text;
+  el.classList.remove("transcript-reveal");
+  void el.offsetWidth;
+  el.classList.add("transcript-reveal");
+}
+
+function setComposerState(mode, statusText = "Transcribing") {
   const frame = document.getElementById("chat-field-frame");
   const input = document.getElementById("chat-input");
   const overlay = document.getElementById("field-status-overlay");
   const label = document.getElementById("field-status-label");
   const placeholder = document.getElementById("parsed-placeholder");
-  if (busy) {
-    if (frame) frame.classList.add("is-busy");
+
+  if (mode === "transcribing") {
+    if (frame) {
+      frame.classList.add("is-busy");
+      frame.classList.remove("is-analyzing");
+    }
     if (input) input.classList.add("field-whoosh");
     if (label && statusText) label.textContent = statusText;
     if (overlay) overlay.classList.remove("hidden");
-    if (placeholder) placeholder.classList.add("is-open");
+    if (placeholder) placeholder.classList.remove("is-open");
     startFluidCanvas();
+  } else if (mode === "analyzing") {
+    stopFluidCanvas();
+    if (frame) {
+      frame.classList.remove("is-busy");
+      frame.classList.add("is-analyzing");
+    }
+    if (input) input.classList.remove("field-whoosh");
+    if (overlay) overlay.classList.add("hidden");
+    if (placeholder) placeholder.classList.add("is-open");
   } else {
     stopFluidCanvas();
-    if (frame) frame.classList.remove("is-busy");
+    if (frame) frame.classList.remove("is-busy", "is-analyzing");
     if (input) input.classList.remove("field-whoosh");
     if (overlay) overlay.classList.add("hidden");
     if (placeholder) placeholder.classList.remove("is-open");
   }
 }
 
+async function parseFoodText(text) {
+  abortActiveParse();
+  const seq = ++_parseSeq;
+  const ctrl = new AbortController();
+  _parseAbortCtrl = ctrl;
+
+  const btn = document.getElementById("parse-btn");
+  btn.disabled = true;
+  document.getElementById("parsed-preview").classList.add("hidden");
+  setComposerState("analyzing");
+
+  try {
+    const res = await api("/api/parse-food", {
+      method: "POST",
+      signal: ctrl.signal,
+      body: JSON.stringify({ text, default_meal_type: "snack", log_date: state.date }),
+    });
+    if (seq !== _parseSeq) return;
+    const hasAnything =
+      (res.items && res.items.length > 0) ||
+      res.water_ml > 0 ||
+      (res.weight_kg != null && res.weight_kg > 0);
+    if (hasAnything) {
+      state.parsedDraft = res;
+      renderParsedDraft();
+    } else {
+      showToast("Couldn't find any food, water, or weight to add", true);
+    }
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    if (seq === _parseSeq) showToast(err.message, true);
+  } finally {
+    if (seq === _parseSeq) {
+      _parseAbortCtrl = null;
+      btn.disabled = false;
+      setComposerState("idle");
+    }
+  }
+}
+
 async function toggleVoiceRecording() {
   const btn = document.getElementById("voice-rec-btn");
+  const parseBtn = document.getElementById("parse-btn");
   const label = document.getElementById("voice-rec-label");
   const chatInput = document.getElementById("chat-input");
 
@@ -1319,10 +1428,10 @@ async function toggleVoiceRecording() {
   }
 
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac"];
-    const mimeType = preferredTypes.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
-    _mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    abortActiveParse();
+    const stream = await getSpeechStream();
+    const { recorder, mimeType } = createSpeechRecorder(stream);
+    _mediaRecorder = recorder;
     _audioChunks = [];
     _recSeconds = 0;
 
@@ -1338,8 +1447,11 @@ async function toggleVoiceRecording() {
       label.textContent = "";
       label.classList.add("hidden");
       btn.disabled = true;
-      setFieldBusy(true, "Analyzing");
+      parseBtn.disabled = true;
+      document.getElementById("parsed-preview").classList.add("hidden");
+      setComposerState("transcribing", "Transcribing");
 
+      let transcript = "";
       try {
         const finalMime = _mediaRecorder.mimeType || mimeType || "audio/mp4";
         const blob = new Blob(_audioChunks, { type: finalMime });
@@ -1347,14 +1459,9 @@ async function toggleVoiceRecording() {
           showToast("Recording too short", true);
           return;
         }
-        const b64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
-        // Single Gemini call: returns BOTH transcript (fills box) AND parsed items (opens Confirm immediately)
-        const res = await api("/api/parse-audio", {
+        const b64 = await blobToDataUrl(blob);
+        // Stage 1: Fast speech-to-text so spoken words appear in the box right away
+        const tRes = await api("/api/transcribe-audio", {
           method: "POST",
           body: JSON.stringify({
             audio_base64: b64,
@@ -1363,23 +1470,25 @@ async function toggleVoiceRecording() {
             log_date: state.date,
           }),
         });
-        const transcript = ((res && res.transcript) || "").trim();
-        if (transcript) {
-          chatInput.value = transcript;
-        }
-        const hasAnything = (res.items && res.items.length > 0) || res.water_ml > 0 || (res.weight_kg != null && res.weight_kg > 0);
-        if (hasAnything) {
-          state.parsedDraft = res;
-          renderParsedDraft();
-        } else if (!transcript) {
+        transcript = ((tRes && (tRes.text || tRes.transcript)) || "").trim();
+        if (!transcript) {
           showToast("Didn't catch anything — try again", true);
+          return;
         }
+        revealTranscriptInInput(chatInput, transcript);
       } catch (err) {
         showToast(err.message, true);
+        return;
       } finally {
         btn.disabled = false;
-        setFieldBusy(false);
+        if (!transcript) {
+          parseBtn.disabled = false;
+          setComposerState("idle");
+        }
       }
+
+      // Stage 2: Analyze items in the preview below while the transcript stays visible & editable
+      await parseFoodText(transcript);
     };
 
     _mediaRecorder.start();
@@ -1414,25 +1523,7 @@ async function handleParseFood() {
     setTimeout(() => input.classList.remove("input-shake"), 450);
     return;
   }
-
-  const btn = document.getElementById("parse-btn");
-  btn.disabled = true;
-  setFieldBusy(true, "Analyzing");
-  document.getElementById("parsed-preview").classList.add("hidden");
-
-  try {
-    const res = await api("/api/parse-food", {
-      method: "POST",
-      body: JSON.stringify({ text, default_meal_type: "snack", log_date: state.date }),
-    });
-    state.parsedDraft = res;
-    renderParsedDraft();
-  } catch (err) {
-    showToast(err.message, true);
-  } finally {
-    btn.disabled = false;
-    setFieldBusy(false);
-  }
+  await parseFoodText(text);
 }
 
 function renderParsedDraft() {
@@ -1911,6 +2002,15 @@ let _libMediaRecorder = null;
 let _libAudioChunks = [];
 let _libRecTimer = null;
 let _libRecSeconds = 0;
+let _libParseAbortCtrl = null;
+let _libParseSeq = 0;
+
+function abortActiveLibraryParse() {
+  if (_libParseAbortCtrl) {
+    _libParseAbortCtrl.abort();
+    _libParseAbortCtrl = null;
+  }
+}
 
 function syncLibraryAddLabel() {
   const txt = document.getElementById("library-parse-btn-text");
@@ -1918,28 +2018,76 @@ function syncLibraryAddLabel() {
   txt.textContent = state.libraryDraft ? "Correct" : "Add";
 }
 
-function setLibraryFieldBusy(busy) {
+function setLibraryComposerState(mode, statusText = "Transcribing") {
   const frame = document.getElementById("lib-field-frame");
   const input = document.getElementById("library-chat-input");
   const overlay = document.getElementById("lib-status-overlay");
+  const label = document.getElementById("lib-status-label");
   const placeholder = document.getElementById("lib-parsed-placeholder");
-  if (busy) {
-    if (frame) frame.classList.add("is-busy");
+
+  if (mode === "transcribing") {
+    if (frame) {
+      frame.classList.add("is-busy");
+      frame.classList.remove("is-analyzing");
+    }
     if (input) input.classList.add("field-whoosh");
+    if (label && statusText) label.textContent = statusText;
     if (overlay) overlay.classList.remove("hidden");
-    if (placeholder) placeholder.classList.add("is-open");
+    if (placeholder) placeholder.classList.remove("is-open");
     startFluidCanvas("lib-fluid-canvas");
+  } else if (mode === "analyzing") {
+    stopFluidCanvas();
+    if (frame) {
+      frame.classList.remove("is-busy");
+      frame.classList.add("is-analyzing");
+    }
+    if (input) input.classList.remove("field-whoosh");
+    if (overlay) overlay.classList.add("hidden");
+    if (placeholder) placeholder.classList.add("is-open");
   } else {
     stopFluidCanvas();
-    if (frame) frame.classList.remove("is-busy");
+    if (frame) frame.classList.remove("is-busy", "is-analyzing");
     if (input) input.classList.remove("field-whoosh");
     if (overlay) overlay.classList.add("hidden");
     if (placeholder) placeholder.classList.remove("is-open");
   }
 }
 
+async function parseLibraryText(text) {
+  abortActiveLibraryParse();
+  const seq = ++_libParseSeq;
+  const ctrl = new AbortController();
+  _libParseAbortCtrl = ctrl;
+
+  const btn = document.getElementById("library-parse-btn");
+  btn.disabled = true;
+  document.getElementById("library-parsed-preview").classList.add("hidden");
+  setLibraryComposerState("analyzing");
+
+  try {
+    const res = await api("/api/library/parse", {
+      method: "POST",
+      signal: ctrl.signal,
+      body: JSON.stringify({ text }),
+    });
+    if (seq !== _libParseSeq) return;
+    state.libraryDraft = res;
+    renderLibraryDraft();
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    if (seq === _libParseSeq) showToast(err.message, true);
+  } finally {
+    if (seq === _libParseSeq) {
+      _libParseAbortCtrl = null;
+      btn.disabled = false;
+      setLibraryComposerState("idle");
+    }
+  }
+}
+
 async function toggleLibraryVoice() {
   const btn = document.getElementById("lib-voice-btn");
+  const parseBtn = document.getElementById("library-parse-btn");
   const label = document.getElementById("lib-voice-label");
   const chatInput = document.getElementById("library-chat-input");
 
@@ -1953,10 +2101,10 @@ async function toggleLibraryVoice() {
   }
 
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac"];
-    const mimeType = preferredTypes.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
-    _libMediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    abortActiveLibraryParse();
+    const stream = await getSpeechStream();
+    const { recorder, mimeType } = createSpeechRecorder(stream);
+    _libMediaRecorder = recorder;
     _libAudioChunks = [];
     _libRecSeconds = 0;
 
@@ -1971,9 +2119,11 @@ async function toggleLibraryVoice() {
       label.textContent = "";
       label.classList.add("hidden");
       btn.disabled = true;
+      parseBtn.disabled = true;
       document.getElementById("library-parsed-preview").classList.add("hidden");
-      setLibraryFieldBusy(true);
+      setLibraryComposerState("transcribing", "Transcribing");
 
+      let transcript = "";
       try {
         const finalMime = _libMediaRecorder.mimeType || mimeType || "audio/mp4";
         const blob = new Blob(_libAudioChunks, { type: finalMime });
@@ -1981,34 +2131,29 @@ async function toggleLibraryVoice() {
           showToast("Recording too short", true);
           return;
         }
-        const b64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
+        const b64 = await blobToDataUrl(blob);
         const tRes = await api("/api/transcribe-audio", {
           method: "POST",
           body: JSON.stringify({ audio_base64: b64, mime_type: finalMime }),
         });
-        const transcript = ((tRes && tRes.transcript) || "").trim();
+        transcript = ((tRes && (tRes.text || tRes.transcript)) || "").trim();
         if (!transcript) {
           showToast("Didn't catch anything — try again", true);
           return;
         }
-        chatInput.value = transcript;
-        const parsed = await api("/api/library/parse", {
-          method: "POST",
-          body: JSON.stringify({ text: transcript }),
-        });
-        state.libraryDraft = parsed;
-        renderLibraryDraft();
+        revealTranscriptInInput(chatInput, transcript);
       } catch (err) {
         showToast(err.message, true);
+        return;
       } finally {
         btn.disabled = false;
-        setLibraryFieldBusy(false);
+        if (!transcript) {
+          parseBtn.disabled = false;
+          setLibraryComposerState("idle");
+        }
       }
+
+      await parseLibraryText(transcript);
     };
 
     _libMediaRecorder.start();
@@ -2041,25 +2186,7 @@ async function handleLibraryParse() {
     setTimeout(() => input.classList.remove("input-shake"), 450);
     return;
   }
-
-  const btn = document.getElementById("library-parse-btn");
-  btn.disabled = true;
-  document.getElementById("library-parsed-preview").classList.add("hidden");
-  setLibraryFieldBusy(true);
-
-  try {
-    const res = await api("/api/library/parse", {
-      method: "POST",
-      body: JSON.stringify({ text }),
-    });
-    state.libraryDraft = res;
-    renderLibraryDraft();
-  } catch (err) {
-    showToast(err.message, true);
-  } finally {
-    btn.disabled = false;
-    setLibraryFieldBusy(false);
-  }
+  await parseLibraryText(text);
 }
 
 function renderLibraryDraft() {

@@ -152,11 +152,14 @@
             <div class="preview-placeholder-card relative overflow-hidden rounded-2xl p-4 h-[76px] flex items-center justify-between">
               <span class="aurora-orb aurora-orb-1 !opacity-55"></span>
               <span class="aurora-orb aurora-orb-2 !opacity-45"></span>
-              <div class="relative z-10 space-y-2.5 w-1/2">
-                <div class="h-2.5 w-3/4 rounded-full bg-slate-500/15"></div>
-                <div class="h-2 w-1/2 rounded-full bg-slate-500/10"></div>
+              <div class="relative z-10 space-y-2 w-3/5">
+                <div class="flex items-center gap-2">
+                  <span class="pulse-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                  <span class="placeholder-status-label">Analyzing items</span>
+                </div>
+                <div class="h-2 w-2/3 rounded-full skeleton-bar"></div>
               </div>
-              <div class="relative z-10 h-3.5 w-16 rounded-full bg-slate-500/15"></div>
+              <div class="relative z-10 h-3.5 w-16 rounded-full skeleton-bar"></div>
             </div>
           </div>
         </div>
@@ -309,7 +312,7 @@
           ></textarea>
           <div id="lib-status-overlay" class="field-aurora-overlay hidden absolute inset-[1.5px] rounded-[0.95rem] overflow-hidden flex items-center justify-center pointer-events-none z-20">
             <canvas id="lib-fluid-canvas" class="absolute inset-0 w-full h-full"></canvas>
-            <span class="relative z-10 field-status-text">Analyzing</span>
+            <span id="lib-status-label" class="relative z-10 field-status-text">Transcribing</span>
           </div>
         </div>
 
@@ -329,11 +332,16 @@
         <div id="lib-parsed-placeholder" class="collapsible-panel">
           <div class="pt-3 border-t border-slate-100">
             <div class="preview-placeholder-card relative overflow-hidden rounded-2xl p-4 h-[76px] flex items-center justify-between">
-              <div class="relative z-10 space-y-2.5 w-1/2">
-                <div class="h-2.5 w-3/4 rounded-full bg-slate-500/15"></div>
-                <div class="h-2 w-1/2 rounded-full bg-slate-500/10"></div>
+              <span class="aurora-orb aurora-orb-1 !opacity-55"></span>
+              <span class="aurora-orb aurora-orb-2 !opacity-45"></span>
+              <div class="relative z-10 space-y-2 w-3/5">
+                <div class="flex items-center gap-2">
+                  <span class="pulse-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                  <span class="placeholder-status-label">Analyzing</span>
+                </div>
+                <div class="h-2 w-2/3 rounded-full skeleton-bar"></div>
               </div>
-              <div class="relative z-10 h-3.5 w-16 rounded-full bg-slate-500/15"></div>
+              <div class="relative z-10 h-3.5 w-16 rounded-full skeleton-bar"></div>
             </div>
           </div>
         </div>

@@ -58,22 +58,20 @@ def _build_library_context(db: Session) -> tuple[str, dict[int, Food]]:
     food_map = {f.id: f for f in foods}
     lib_lines = []
     for f in foods:
-        alias_part = f" | aliases: {f.aliases}" if f.aliases else ""
+        alias_part = f" | {f.aliases}" if f.aliases else ""
         brand_part = f" ({f.brand})" if f.brand else ""
-        lib_lines.append(
-            f"- id={f.id}: {f.name}{brand_part} | default={f.default_serving_g:g}g ({f.default_serving_label}){alias_part}"
-        )
+        lib_lines.append(f"{f.id}: {f.name}{brand_part} [{f.default_serving_g:g}g]{alias_part}")
 
     templates = db.query(MealTemplate).order_by(MealTemplate.name.asc()).limit(50).all()
     tpl_lines = []
     for t in templates:
-        parts = [f"food_id={it.food_id} ({it.food.name}, {it.grams:g}g)" for it in t.items if it.food]
+        parts = [f"{it.food_id}:{it.food.name} {it.grams:g}g" for it in t.items if it.food]
         if parts:
-            tpl_lines.append(f"- meal '{t.name}': " + ", ".join(parts))
+            tpl_lines.append(f"'{t.name}': " + ", ".join(parts))
 
-    context = "PERSONAL FOOD LIBRARY:\n" + ("\n".join(lib_lines) if lib_lines else "(empty)")
+    context = "LIBRARY (id: name [default_g] | aliases):\n" + ("\n".join(lib_lines) if lib_lines else "(empty)")
     if tpl_lines:
-        context += "\n\nSAVED MEAL TEMPLATES (expand into individual food_id items if mentioned):\n" + "\n".join(tpl_lines)
+        context += "\n\nMEAL TEMPLATES (expand to food_id items if mentioned):\n" + "\n".join(tpl_lines)
     return context, food_map
 
 
@@ -95,48 +93,35 @@ def parse_food_input(
         if audio_bytes
         else f"USER INPUT:\n{text}"
     )
-    prompt = f"""You are a precise European/German nutrition logging assistant.
-The user will dictate or type what they ate/drank (in English, German, Austrian German, or mixed).
-Parse every food item, plain water intake, and body weight into structured JSON.
+    prompt = f"""Parse the user's food, plain water, and body weight input (English, German, Austrian German, or mixed) into compact JSON.
 
 RULES:
-1. Use European/German metric units ONLY (grams `g`, milliliters `ml`, `kcal`, sodium in `mg`).
-   Note: European labels list fiber separately from carbohydrates (do NOT add fiber into carbs).
-2. ALWAYS check PERSONAL FOOD LIBRARY first. If an item matches a saved food (by name, brand, or alias), set `food_id` to its exact integer ID.
-   If the user mentions a SAVED MEAL TEMPLATE, expand it into its component items using their exact `food_id` and grams — apply any user modifications (e.g. "without honey", "150ml milk instead of 240", "double oats", "swap Vollmilch for Milsani milk") — AND set `notes` on every expanded item to `"Meal: <exact template name>"` so the UI groups them together visually.
-3. If the user doesn't specify grams (e.g. "2 eggs", "a banana", "1 scoop whey", "a bowl of skyr"), use the library's `default` serving size or realistic European portion weights in grams.
-4. For foods NOT in the library, set `food_id` to null and estimate realistic European per-100g nutrition values (`kcal_per_100g`, `protein_per_100g`, `carbs_per_100g`, `fat_per_100g`, `fiber_per_100g`, `sugar_per_100g`, `sodium_mg_per_100g`).
-5. Detect `meal_type` if mentioned ("for breakfast"/"zum Frühstück" -> "breakfast", "lunch"/"Mittagessen" -> "lunch", "dinner"/"Abendessen" -> "dinner", otherwise use "{default_meal_type}").
-6. If the user mentions drinking plain water (e.g. "500ml water", "ein Glas Wasser"), put the total milliliters in `water_ml` instead of adding water as a food item.
-7. If the user mentions their body weight (e.g. "my weight today is 64.45 kg", "wiege heute 64,5kg"), put the numeric value in kg in `weight_kg` (otherwise `null`) instead of adding it as a food item.
+1. Metric units ONLY (g, ml, kcal, sodium mg). European labels list fiber separately from carbs.
+2. ALWAYS check LIBRARY first. If matched, set `food_id` to its integer ID and OMIT all `*_per_100g` fields (server looks them up).
+   If a MEAL TEMPLATE is mentioned, expand it into its `food_id` items with any user modifications (e.g. "without honey", "150ml milk instead of 240", "double oats", swaps) and set `notes` on every expanded item to `"Meal: <exact template name>"`.
+3. If grams are omitted (e.g. "2 eggs", "a banana", "1 scoop whey"), use the library's `[default_g]` or realistic European weights in grams.
+4. Only when `food_id` is `null` (not in library), include realistic European per-100g estimates (`kcal_per_100g`, `protein_per_100g`, `carbs_per_100g`, `fat_per_100g`, `fiber_per_100g`, `sugar_per_100g`, `sodium_mg_per_100g`).
+5. Detect `meal_type` if stated ("breakfast"/"Frühstück"->"breakfast", "lunch"/"Mittagessen"->"lunch", "dinner"/"Abendessen"->"dinner", else "{default_meal_type}").
+6. Put plain water total ml in `water_ml` (not in `items`). Put body weight in kg in `weight_kg` (else `null`, not in `items`).
 
 {library_context}
 
 {user_input_block}
 
-Return ONLY valid JSON matching this exact structure:
+Return ONLY valid JSON:
 {{
+  "transcript": "clean transcript if audio was provided, else empty string",
   "items": [
     {{
-      "food_id": 123 or null,
-      "food_name": "Display name",
+      "food_id": 123,
+      "food_name": "Name",
       "grams": 250,
-      "meal_type": "breakfast" | "lunch" | "dinner" | "snack",
-      "kcal_per_100g": 63,
-      "protein_per_100g": 11.0,
-      "carbs_per_100g": 4.0,
-      "fat_per_100g": 0.2,
-      "fiber_per_100g": 0.0,
-      "sugar_per_100g": 4.0,
-      "sodium_mg_per_100g": 40.0,
-      "confidence": "high" | "medium" | "low",
-      "notes": "short note e.g. '2 medium eggs (120g)'"
+      "meal_type": "{default_meal_type}",
+      "notes": ""
     }}
   ],
   "water_ml": 0,
-  "weight_kg": null,
-  "transcript": "exact clean transcript of what the user said (when audio is provided, else empty string)",
-  "reply": "Short friendly 1-sentence confirmation summary"
+  "weight_kg": null
 }}"""
 
     contents: str | list[Any] = prompt
@@ -151,6 +136,8 @@ Return ONLY valid JSON matching this exact structure:
         api_key=api_key,
         preferred_cached=cached,
         require_audio=bool(audio_bytes),
+        timeout_ms=18_000,
+        thinking_level="minimal",
     )
     _set_cached_model(db, model_used)
 
@@ -255,19 +242,18 @@ def transcribe_audio_input(
     audio_bytes: bytes,
     audio_mime_type: str = "audio/webm",
 ) -> tuple[str, str]:
-    """Transcribe a voice note using Gemini with the user's food/meal names as vocabulary hints."""
+    """Transcribe a voice note quickly using Gemini with minimal thinking."""
     api_key = settings.GEMINI_API_KEY
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured. Add it to your .env file.")
 
-    foods = db.query(Food.name).order_by(Food.use_count.desc(), Food.name.asc()).limit(120).all()
-    meals = db.query(MealTemplate.name).order_by(MealTemplate.name.asc()).limit(40).all()
-    vocab = ", ".join([f[0] for f in foods] + [m[0] for m in meals])
-
-    prompt = f"""Transcribe the attached voice recording accurately in the original language (German, Austrian German, English, or mixed).
-Use exact spelling for any of these known food/meal names if spoken: {vocab}.
-Use digits for quantities (e.g. "250g", "150ml", "64.45kg").
-Return ONLY valid JSON: {{"text": "exact clean transcript"}}"""
+    prompt = (
+        "Transcribe the spoken words in the attached audio accurately in their original language "
+        "(German, Austrian German, English, or mixed).\n"
+        'Use digits for quantities and units (e.g. "250g", "150ml", "64.45kg"). '
+        'If there is no speech or only silence/background noise, return {"text": ""}.\n'
+        'Return ONLY valid JSON: {"text": ""}'
+    )
 
     from google.genai import types
     clean_mime = (audio_mime_type or "audio/webm").split(";")[0].strip()
@@ -279,6 +265,9 @@ Return ONLY valid JSON: {{"text": "exact clean transcript"}}"""
         api_key=api_key,
         preferred_cached=cached,
         require_audio=True,
+        timeout_ms=12_000,
+        thinking_level="minimal",
+        max_output_tokens=256,
     )
     _set_cached_model(db, model_used)
 

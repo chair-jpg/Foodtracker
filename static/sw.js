@@ -1,4 +1,4 @@
-const CACHE_NAME = "foodtracker-v74";
+const CACHE_NAME = "foodtracker-v75";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

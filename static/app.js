@@ -1110,15 +1110,18 @@ function setFieldBusy(busy, statusText = "") {
   const input = document.getElementById("chat-input");
   const overlay = document.getElementById("field-status-overlay");
   const label = document.getElementById("field-status-label");
+  const placeholder = document.getElementById("parsed-placeholder");
   if (busy) {
     if (frame) frame.classList.add("is-busy");
     if (input) input.classList.add("field-whoosh");
     if (label && statusText) label.textContent = statusText;
     if (overlay) overlay.classList.remove("hidden");
+    if (placeholder) placeholder.classList.remove("hidden");
   } else {
     if (frame) frame.classList.remove("is-busy");
     if (input) input.classList.remove("field-whoosh");
     if (overlay) overlay.classList.add("hidden");
+    if (placeholder) placeholder.classList.add("hidden");
   }
 }
 

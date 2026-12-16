@@ -1,12 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0f6ff"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="apple" x1="15%" y1="10%" x2="85%" y2="95%">
       <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="55%" stop-color="#2563eb"/>
       <stop offset="100%" stop-color="#4f46e5"/>
     </linearGradient>
+    <linearGradient id="leaf" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
-  <circle cx="32" cy="32" r="20" fill="none" stroke="#e2e8f0" stroke-width="1"/>
-  <circle cx="32" cy="32" r="15" fill="none" stroke="url(#g)" stroke-width="2.8" stroke-dasharray="68 95" stroke-linecap="round" transform="rotate(-90 32 32) scale(1 -1) translate(0 -64)"/>
-  <circle cx="32" cy="32" r="2.5" fill="#0f1115"/>
+  <rect x="0" y="0" width="64" height="64" rx="16" fill="url(#bg)"/>
+  <!-- Leaf -->
+  <path d="M32.5 18.5 C32.5 12.2 37.5 8.5 42.2 9.2 C42.4 14.2 37.8 18.5 32.5 18.5 Z" fill="url(#leaf)"/>
+  <!-- Minimalist Apple -->
+  <path d="M32 22.5 C27.8 19.2 19.5 19.8 16.8 27.2 C13.8 35.4 18.4 48.2 24.4 51.8 C27.4 53.6 29.6 51.6 32 51.6 C34.4 51.6 36.6 53.6 39.6 51.8 C45.6 48.2 50.2 35.4 47.2 27.2 C44.5 19.8 36.2 19.2 32 22.5 Z" fill="url(#apple)"/>
 </svg>

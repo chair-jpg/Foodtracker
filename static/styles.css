@@ -388,13 +388,18 @@ button {
 }
 
 .field-aurora-overlay {
-  background: rgba(244, 248, 255, 0.92);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(244, 248, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 html[data-theme="dark"] .field-aurora-overlay {
-  background: rgba(11, 16, 28, 0.92);
+  background: rgba(10, 15, 26, 0.96);
+}
+
+#fluid-canvas {
+  filter: blur(8px) saturate(1.15);
+  opacity: 0.92;
 }
 
 .aurora-orb {

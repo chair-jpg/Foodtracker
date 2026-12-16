@@ -130,9 +130,7 @@
             placeholder="What did you eat? (or log your weight)"
           ></textarea>
           <div id="field-status-overlay" class="field-aurora-overlay hidden absolute inset-[1.5px] rounded-[0.95rem] overflow-hidden flex items-center justify-center pointer-events-none z-20">
-            <span class="aurora-orb aurora-orb-1"></span>
-            <span class="aurora-orb aurora-orb-2"></span>
-            <span class="aurora-orb aurora-orb-3"></span>
+            <canvas id="fluid-canvas" class="absolute inset-0 w-full h-full"></canvas>
             <span id="field-status-label" class="relative z-10 field-status-text">Analyzing</span>
           </div>
         </div>

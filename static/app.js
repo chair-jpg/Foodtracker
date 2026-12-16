@@ -208,6 +208,7 @@ function bindEvents() {
   });
   document.getElementById("cancel-parsed-btn").addEventListener("click", () => {
     state.parsedDraft = null;
+    syncAddButtonLabel();
     collapseParsedPreview();
   });
   document.getElementById("confirm-parsed-btn").addEventListener("click", confirmParsedItems);
@@ -237,6 +238,7 @@ function bindEvents() {
     if (inp.placeholder !== "What did you eat? (or log your weight)") {
       inp.placeholder = "What did you eat? (or log your weight)";
     }
+    if (!inp.value.trim() && !state.parsedDraft) syncAddButtonLabel();
   });
 
   // Quick Weight prompt from Today header
@@ -1105,6 +1107,72 @@ function startEqVisualizer(stream) {
   }
 }
 
+let _fluidAnimId = null;
+
+function stopFluidCanvas() {
+  if (_fluidAnimId) cancelAnimationFrame(_fluidAnimId);
+  _fluidAnimId = null;
+}
+
+function startFluidCanvas() {
+  stopFluidCanvas();
+  const canvas = document.getElementById("fluid-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(240, canvas.clientWidth || 320);
+  const h = Math.max(60, canvas.clientHeight || 72);
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  ctx.scale(dpr, dpr);
+
+  const dark = isDarkTheme();
+  const ribbons = dark
+    ? [
+        { c1: "rgba(56, 189, 248, 0.34)", c2: "rgba(99, 102, 241, 0.04)", amp: 14, freq: 0.014, speed: 0.011, phase: 0.0, yBase: 0.42 },
+        { c1: "rgba(129, 140, 248, 0.30)", c2: "rgba(45, 212, 191, 0.03)", amp: 18, freq: 0.010, speed: -0.0085, phase: 2.1, yBase: 0.58 },
+        { c1: "rgba(45, 212, 191, 0.26)", c2: "rgba(56, 189, 248, 0.02)", amp: 11, freq: 0.018, speed: 0.007, phase: 4.2, yBase: 0.50 },
+      ]
+    : [
+        { c1: "rgba(56, 189, 248, 0.42)", c2: "rgba(56, 189, 248, 0.02)", amp: 14, freq: 0.013, speed: 0.011, phase: 0.0, yBase: 0.44 },
+        { c1: "rgba(99, 102, 241, 0.32)", c2: "rgba(129, 140, 248, 0.02)", amp: 17, freq: 0.0095, speed: -0.0085, phase: 2.2, yBase: 0.58 },
+        { c1: "rgba(45, 212, 191, 0.34)", c2: "rgba(45, 212, 191, 0.01)", amp: 11, freq: 0.017, speed: 0.0075, phase: 4.1, yBase: 0.50 },
+      ];
+
+  let t = 0;
+  function draw() {
+    ctx.clearRect(0, 0, w, h);
+    t += 1;
+    for (const r of ribbons) {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, r.c2);
+      grad.addColorStop(0.5, r.c1);
+      grad.addColorStop(1, r.c2);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += 6) {
+        const wave =
+          Math.sin(x * r.freq + t * r.speed + r.phase) * r.amp +
+          Math.sin(x * r.freq * 0.52 - t * r.speed * 0.65 + r.phase * 1.4) * (r.amp * 0.65) +
+          Math.cos(x * r.freq * 1.35 + t * r.speed * 0.4) * (r.amp * 0.3);
+        ctx.lineTo(x, h * r.yBase + wave);
+      }
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    _fluidAnimId = requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+function syncAddButtonLabel() {
+  const txt = document.getElementById("parse-btn-text");
+  if (!txt) return;
+  txt.textContent = state.parsedDraft ? "Correct" : "Add";
+}
+
 function setFieldBusy(busy, statusText = "") {
   const frame = document.getElementById("chat-field-frame");
   const input = document.getElementById("chat-input");
@@ -1117,7 +1185,9 @@ function setFieldBusy(busy, statusText = "") {
     if (label && statusText) label.textContent = statusText;
     if (overlay) overlay.classList.remove("hidden");
     if (placeholder) placeholder.classList.add("is-open");
+    startFluidCanvas();
   } else {
+    stopFluidCanvas();
     if (frame) frame.classList.remove("is-busy");
     if (input) input.classList.remove("field-whoosh");
     if (overlay) overlay.classList.add("hidden");
@@ -1259,6 +1329,7 @@ async function handleParseFood() {
 function renderParsedDraft() {
   const draft = state.parsedDraft;
   const wrap = document.getElementById("parsed-preview");
+  syncAddButtonLabel();
   if (!draft) {
     wrap.classList.add("hidden");
     return;
@@ -1461,6 +1532,7 @@ async function confirmParsedItems() {
 
   // Step 1: Smoothly collapse preview card (440ms)
   state.parsedDraft = null;
+  syncAddButtonLabel();
   document.getElementById("chat-input").value = "";
   collapseParsedPreview();
 

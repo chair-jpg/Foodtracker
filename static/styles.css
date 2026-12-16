@@ -218,13 +218,56 @@ button {
   transition: all 0.18s ease;
 }
 
+.composer-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.composer-field {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.composer-row.is-expanded {
+  flex-wrap: wrap;
+}
+
+.composer-row.is-expanded .composer-field {
+  flex: 1 0 100%;
+}
+
+.composer-row.is-expanded .composer-input {
+  min-height: 62px;
+}
+
+.composer-row.is-expanded .composer-actions {
+  width: 100%;
+  justify-content: flex-end;
+  animation: composer-actions-slide 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes composer-actions-slide {
+  0% { opacity: 0.65; transform: translateY(-4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
 .composer-input {
   min-height: 42px;
-  max-height: 120px;
+  max-height: 150px;
   border-radius: 1.05rem;
   padding: 0.56rem 2.1rem 0.56rem 0.9rem;
-  line-height: 1.35;
+  line-height: 1.38;
   overflow-y: hidden;
+  transition: min-height 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .input-clean::placeholder {

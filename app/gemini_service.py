@@ -237,27 +237,62 @@ Return ONLY valid JSON:
     )
 
 
+def _build_spelling_glossary(db: Session) -> str:
+    """Compact deduplicated list of distinctive food/meal words for accurate transcription spelling."""
+    import re
+
+    foods = db.query(Food.name).order_by(Food.use_count.desc(), Food.name.asc()).limit(100).all()
+    meals = db.query(MealTemplate.name).order_by(MealTemplate.name.asc()).limit(30).all()
+    stop = {
+        "raw", "roh", "frische", "zart", "aus", "der", "dose", "mit", "und", "ohne",
+        "soft", "regular", "natur", "leichte", "gerieben", "gehackte", "frozen",
+        "ungekocht", "mix", "bar", "größe", "fresh", "generic",
+    }
+    terms: list[str] = []
+    seen: set[str] = set()
+    for (mname,) in meals:
+        clean = (mname or "").strip()
+        if clean and clean.lower() not in seen:
+            seen.add(clean.lower())
+            terms.append(clean)
+    for (fname,) in foods:
+        for tok in re.split(r"[\s,/()+]+", fname or ""):
+            t = tok.strip()
+            low = t.lower()
+            if len(t) >= 4 and low not in seen and low not in stop and not re.fullmatch(r"[\d.,%+-]+", t):
+                seen.add(low)
+                terms.append(t)
+    return ", ".join(terms[:55])
+
+
 def transcribe_audio_input(
     db: Session,
     audio_bytes: bytes,
     audio_mime_type: str = "audio/webm",
 ) -> tuple[str, str]:
-    """Transcribe a voice note quickly using Gemini with minimal thinking."""
+    """Transcribe a voice note quickly using Gemini with minimal thinking and compact spelling hints."""
     api_key = settings.GEMINI_API_KEY
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured. Add it to your .env file.")
 
+    glossary = _build_spelling_glossary(db)
+    glossary_line = (
+        f"For spelling of Austrian/German food or brand names ONLY when actually heard, reference: {glossary}.\n"
+        if glossary
+        else ""
+    )
     prompt = (
-        "Transcribe the spoken words in the attached audio accurately in their original language "
-        "(German, Austrian German, English, or mixed).\n"
-        'Use digits for quantities and units (e.g. "250g", "150ml", "64.45kg"). '
-        'If there is no speech or only silence/background noise, return {"text": ""}.\n'
-        'Return ONLY valid JSON: {"text": ""}'
+        "Listen to the attached audio. First determine whether a human voice is actually speaking (`has_speech`: true or false). "
+        'If `has_speech` is false (silence or only background noise), you MUST return `{"has_speech": false, "text": ""}` and NEVER invent or copy words.\n'
+        "If `has_speech` is true, transcribe ONLY the spoken words accurately in their original language "
+        "(German, Austrian German, English, or mixed), using digits for numbers and units (e.g. \"250g\", \"150ml\", \"64.5kg\").\n"
+        f"{glossary_line}"
+        'Return ONLY valid JSON: {"has_speech": true, "text": ""}'
     )
 
     from google.genai import types
     clean_mime = (audio_mime_type or "audio/webm").split(";")[0].strip()
-    contents = [prompt, types.Part.from_bytes(data=audio_bytes, mime_type=clean_mime)]
+    contents = [types.Part.from_bytes(data=audio_bytes, mime_type=clean_mime), prompt]
 
     cached = _get_cached_model(db)
     data, model_used = generate_json_with_fallback(
@@ -267,10 +302,12 @@ def transcribe_audio_input(
         require_audio=True,
         timeout_ms=12_000,
         thinking_level="minimal",
-        max_output_tokens=256,
+        max_output_tokens=200,
     )
     _set_cached_model(db, model_used)
 
+    if isinstance(data, dict) and data.get("has_speech") is False:
+        return "", model_used
     transcript = str(data.get("text") if isinstance(data, dict) else "").strip()
     return transcript, model_used
 

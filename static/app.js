@@ -22,6 +22,8 @@ const state = {
   dayCache: {},
   parsedDraft: null,
   libraryDraft: null,
+  isAnalyzing: false,
+  isLibraryAnalyzing: false,
   expandedLogId: null, // number | "weight" | null
   expandedFoodId: null,
   expandedMealId: null,
@@ -251,40 +253,43 @@ function bindEvents() {
     inp.value = "";
     resetTextareaHeight(inp);
     state.parsedDraft = null;
+    state.isAnalyzing = false;
     syncAddButtonLabel();
     syncChatClearBtn();
     setComposerState("idle");
     const parseBtn = document.getElementById("parse-btn");
     if (parseBtn) parseBtn.disabled = false;
     collapseParsedPreview();
-    inp.focus();
+    setComposerExpanded("composer-row", false);
   });
-  document.getElementById("chat-clear-btn").addEventListener("click", () => {
-    const inp = document.getElementById("chat-input");
-    abortActiveParse();
-    _parseSeq++;
-    inp.value = "";
-    state.parsedDraft = null;
-    syncAddButtonLabel();
-    syncChatClearBtn();
-    setComposerState("idle");
-    const parseBtn = document.getElementById("parse-btn");
-    if (parseBtn) parseBtn.disabled = false;
-    collapseParsedPreview();
-    inp.focus();
+  document.getElementById("chat-input").addEventListener("focus", () => {
+    clearTimeout(_chatBlurTimer);
+    setComposerExpanded("composer-row", true);
+    autoGrowTextarea(document.getElementById("chat-input"));
+  });
+  document.getElementById("chat-input").addEventListener("blur", () => {
+    clearTimeout(_chatBlurTimer);
+    _chatBlurTimer = setTimeout(() => {
+      const inp = document.getElementById("chat-input");
+      if (!inp.value.trim() && !state.parsedDraft && !state.isAnalyzing) {
+        setComposerExpanded("composer-row", false);
+        resetTextareaHeight(inp);
+      }
+    }, 160);
   });
   document.getElementById("chat-input").addEventListener("input", () => {
     const inp = document.getElementById("chat-input");
     if (inp.placeholder !== "What did you eat?") {
       inp.placeholder = "What did you eat?";
     }
+    if (inp.value.length) setComposerExpanded("composer-row", true);
     autoGrowTextarea(inp);
     const parseBtn = document.getElementById("parse-btn");
     if (parseBtn && parseBtn.disabled && inp.value.trim()) {
       parseBtn.disabled = false;
     }
     syncChatClearBtn();
-    if (!inp.value.trim() && !state.parsedDraft) syncAddButtonLabel();
+    if (!inp.value.trim() && !state.parsedDraft && !state.isAnalyzing) syncAddButtonLabel();
   });
 
   // Quick Weight prompt from Today header
@@ -316,40 +321,43 @@ function bindEvents() {
     inp.value = "";
     resetTextareaHeight(inp);
     state.libraryDraft = null;
+    state.isLibraryAnalyzing = false;
     syncLibraryAddLabel();
     syncLibraryClearBtn();
     setLibraryComposerState("idle");
     const libBtn = document.getElementById("library-parse-btn");
     if (libBtn) libBtn.disabled = false;
     collapseEl("library-parsed-preview");
-    inp.focus();
+    setComposerExpanded("lib-composer-row", false);
   });
-  document.getElementById("lib-clear-btn").addEventListener("click", () => {
-    const inp = document.getElementById("library-chat-input");
-    abortActiveLibraryParse();
-    _libParseSeq++;
-    inp.value = "";
-    state.libraryDraft = null;
-    syncLibraryAddLabel();
-    syncLibraryClearBtn();
-    setLibraryComposerState("idle");
-    const libBtn = document.getElementById("library-parse-btn");
-    if (libBtn) libBtn.disabled = false;
-    collapseEl("library-parsed-preview");
-    inp.focus();
+  document.getElementById("library-chat-input").addEventListener("focus", () => {
+    clearTimeout(_libBlurTimer);
+    setComposerExpanded("lib-composer-row", true);
+    autoGrowTextarea(document.getElementById("library-chat-input"));
+  });
+  document.getElementById("library-chat-input").addEventListener("blur", () => {
+    clearTimeout(_libBlurTimer);
+    _libBlurTimer = setTimeout(() => {
+      const inp = document.getElementById("library-chat-input");
+      if (!inp.value.trim() && !state.libraryDraft && !state.isLibraryAnalyzing) {
+        setComposerExpanded("lib-composer-row", false);
+        resetTextareaHeight(inp);
+      }
+    }, 160);
   });
   document.getElementById("library-chat-input").addEventListener("input", () => {
     const inp = document.getElementById("library-chat-input");
     if (inp.placeholder !== "Add food or meal...") {
       inp.placeholder = "Add food or meal...";
     }
+    if (inp.value.length) setComposerExpanded("lib-composer-row", true);
     autoGrowTextarea(inp);
     const libBtn = document.getElementById("library-parse-btn");
     if (libBtn && libBtn.disabled && inp.value.trim()) {
       libBtn.disabled = false;
     }
     syncLibraryClearBtn();
-    if (!inp.value.trim() && !state.libraryDraft) syncLibraryAddLabel();
+    if (!inp.value.trim() && !state.libraryDraft && !state.isLibraryAnalyzing) syncLibraryAddLabel();
   });
   document.getElementById("library-cancel-btn").addEventListener("click", () => {
     state.libraryDraft = null;
@@ -1219,6 +1227,8 @@ let _recTimer = null;
 let _recSeconds = 0;
 let _audioCtx = null;
 let _eqAnimId = null;
+let _recPeakLevel = 0;
+let _eqActive = false;
 
 function stopEqVisualizer() {
   if (_eqAnimId) cancelAnimationFrame(_eqAnimId);
@@ -1234,6 +1244,8 @@ function stopEqVisualizer() {
 }
 
 function startEqVisualizer(stream) {
+  _recPeakLevel = 0;
+  _eqActive = false;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -1248,9 +1260,15 @@ function startEqVisualizer(stream) {
     const icon = document.getElementById("voice-rec-icon");
     if (icon) icon.classList.add("hidden");
     if (eq) eq.classList.remove("hidden");
+    _eqActive = true;
 
     const tick = () => {
       analyser.getByteFrequencyData(data);
+      let framePeak = 0;
+      for (let j = 0; j < data.length; j++) {
+        if (data[j] > framePeak) framePeak = data[j];
+      }
+      if (framePeak > _recPeakLevel) _recPeakLevel = framePeak;
       bars.forEach((bar, i) => {
         const v = data[i + 1] || 0;
         const h = Math.max(4, Math.min(16, 4 + (v / 255) * 14));
@@ -1346,10 +1364,18 @@ function startFluidCanvas(canvasId = "fluid-canvas") {
   draw();
 }
 
+let _chatBlurTimer = null;
+let _libBlurTimer = null;
+
+function setComposerExpanded(rowId, expanded) {
+  const row = document.getElementById(rowId);
+  if (row) row.classList.toggle("is-expanded", Boolean(expanded));
+}
+
 function syncAddButtonLabel() {
   const txt = document.getElementById("parse-btn-text");
   if (!txt) return;
-  txt.textContent = state.parsedDraft ? "Correct" : "Add";
+  txt.textContent = state.parsedDraft || state.isAnalyzing ? "Correct" : "Add";
 }
 
 let _parseAbortCtrl = null;
@@ -1395,8 +1421,10 @@ function blobToDataUrl(blob) {
 function autoGrowTextarea(el) {
   if (!el) return;
   el.style.height = "auto";
-  const maxH = 120;
-  const next = Math.min(maxH, Math.max(42, el.scrollHeight));
+  const row = el.closest(".composer-row");
+  const minH = row && row.classList.contains("is-expanded") ? 62 : 42;
+  const maxH = 150;
+  const next = Math.min(maxH, Math.max(minH, el.scrollHeight));
   el.style.height = `${next}px`;
   el.style.overflowY = el.scrollHeight > maxH ? "auto" : "hidden";
 }
@@ -1421,21 +1449,9 @@ function syncLibraryClearBtn() {
   btn.classList.toggle("hidden", !inp.value.length);
 }
 
-function syncChatClearBtn() {
-  const inp = document.getElementById("chat-input");
-  const btn = document.getElementById("chat-clear-btn");
-  if (!inp || !btn) return;
-  btn.classList.toggle("hidden", !inp.value.length);
-}
-
-function syncLibraryClearBtn() {
-  const inp = document.getElementById("library-chat-input");
-  const btn = document.getElementById("lib-clear-btn");
-  if (!inp || !btn) return;
-  btn.classList.toggle("hidden", !inp.value.length);
-}
-
 function revealTranscriptInInput(el, text) {
+  const row = el.closest(".composer-row");
+  if (row) row.classList.add("is-expanded");
   el.value = text;
   autoGrowTextarea(el);
   el.classList.remove("transcript-reveal");
@@ -1487,7 +1503,9 @@ async function parseFoodText(text) {
   _parseAbortCtrl = ctrl;
 
   const btn = document.getElementById("parse-btn");
-  btn.disabled = true;
+  state.isAnalyzing = true;
+  btn.disabled = false;
+  syncAddButtonLabel();
   document.getElementById("parsed-preview").classList.add("hidden");
   setComposerState("analyzing");
 
@@ -1514,7 +1532,9 @@ async function parseFoodText(text) {
   } finally {
     if (seq === _parseSeq) {
       _parseAbortCtrl = null;
+      state.isAnalyzing = false;
       btn.disabled = false;
+      syncAddButtonLabel();
       setComposerState("idle");
     }
   }
@@ -1565,6 +1585,10 @@ async function toggleVoiceRecording() {
         const blob = new Blob(_audioChunks, { type: finalMime });
         if (blob.size < 200) {
           showToast("Recording too short", true);
+          return;
+        }
+        if (_eqActive && _recPeakLevel < 6) {
+          showToast("Didn't hear anything — try again", true);
           return;
         }
         const b64 = await blobToDataUrl(blob);
@@ -1844,11 +1868,12 @@ async function confirmParsedItems() {
 
   // Step 1: Smoothly collapse preview card (440ms)
   state.parsedDraft = null;
+  state.isAnalyzing = false;
   syncAddButtonLabel();
   const chatEl = document.getElementById("chat-input");
   chatEl.value = "";
   resetTextareaHeight(chatEl);
-  syncChatClearBtn();
+  setComposerExpanded("composer-row", false);
   syncChatClearBtn();
   collapseParsedPreview();
 
@@ -2127,7 +2152,7 @@ function abortActiveLibraryParse() {
 function syncLibraryAddLabel() {
   const txt = document.getElementById("library-parse-btn-text");
   if (!txt) return;
-  txt.textContent = state.libraryDraft ? "Correct" : "Add";
+  txt.textContent = state.libraryDraft || state.isLibraryAnalyzing ? "Correct" : "Add";
 }
 
 function setLibraryComposerState(mode, statusText = "Transcribing") {
@@ -2172,7 +2197,9 @@ async function parseLibraryText(text) {
   _libParseAbortCtrl = ctrl;
 
   const btn = document.getElementById("library-parse-btn");
-  btn.disabled = true;
+  state.isLibraryAnalyzing = true;
+  btn.disabled = false;
+  syncLibraryAddLabel();
   document.getElementById("library-parsed-preview").classList.add("hidden");
   setLibraryComposerState("analyzing");
 
@@ -2191,7 +2218,9 @@ async function parseLibraryText(text) {
   } finally {
     if (seq === _libParseSeq) {
       _libParseAbortCtrl = null;
+      state.isLibraryAnalyzing = false;
       btn.disabled = false;
+      syncLibraryAddLabel();
       setLibraryComposerState("idle");
     }
   }
@@ -2470,11 +2499,12 @@ async function confirmLibraryDraft() {
       showToast("Food saved");
     }
     state.libraryDraft = null;
+    state.isLibraryAnalyzing = false;
     syncLibraryAddLabel();
     const libEl = document.getElementById("library-chat-input");
     libEl.value = "";
     resetTextareaHeight(libEl);
-    syncLibraryClearBtn();
+    setComposerExpanded("lib-composer-row", false);
     syncLibraryClearBtn();
     collapseEl("library-parsed-preview");
     await Promise.all([loadFoods(document.getElementById("food-search").value), loadMeals(), loadDay()]);

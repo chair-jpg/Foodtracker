@@ -126,12 +126,14 @@
           <textarea
             id="chat-input"
             rows="2"
-            class="input-clean w-full resize-none text-center sm:text-left block"
+            class="input-clean w-full resize-none text-center sm:text-left block relative z-10"
             placeholder="What did you eat? (or log your weight)"
           ></textarea>
-          <div id="field-status-overlay" class="hidden absolute inset-0 rounded-[0.95rem] flex items-center justify-center gap-2 pointer-events-none">
-            <span class="pulse-dots"><span></span><span></span><span></span></span>
-            <span id="field-status-label" class="text-xs font-semibold tracking-wide text-sky-700">Analyzing…</span>
+          <div id="field-status-overlay" class="field-aurora-overlay hidden absolute inset-[1.5px] rounded-[0.95rem] overflow-hidden flex items-center justify-center pointer-events-none z-20">
+            <span class="aurora-orb aurora-orb-1"></span>
+            <span class="aurora-orb aurora-orb-2"></span>
+            <span class="aurora-orb aurora-orb-3"></span>
+            <span id="field-status-label" class="relative z-10 field-status-text">Analyzing</span>
           </div>
         </div>
 
@@ -146,14 +148,18 @@
           </button>
         </div>
 
-        <!-- Calm Shimmer Placeholder while Gemini parses (same shape as preview card) -->
-        <div id="parsed-placeholder" class="hidden pt-3 border-t border-slate-100">
-          <div class="preview-placeholder-card rounded-2xl p-4 h-[74px] flex items-center justify-between">
-            <div class="space-y-2 w-1/2">
-              <div class="h-3 w-3/4 rounded-full bg-slate-400/15"></div>
-              <div class="h-2.5 w-1/2 rounded-full bg-slate-400/10"></div>
+        <!-- Smooth Expanding Dreamy Placeholder while Gemini parses -->
+        <div id="parsed-placeholder" class="collapsible-panel">
+          <div class="pt-3 border-t border-slate-100">
+            <div class="preview-placeholder-card relative overflow-hidden rounded-2xl p-4 h-[76px] flex items-center justify-between">
+              <span class="aurora-orb aurora-orb-1 !opacity-55"></span>
+              <span class="aurora-orb aurora-orb-2 !opacity-45"></span>
+              <div class="relative z-10 space-y-2.5 w-1/2">
+                <div class="h-2.5 w-3/4 rounded-full bg-slate-500/15"></div>
+                <div class="h-2 w-1/2 rounded-full bg-slate-500/10"></div>
+              </div>
+              <div class="relative z-10 h-3.5 w-16 rounded-full bg-slate-500/15"></div>
             </div>
-            <div class="h-4 w-16 rounded-full bg-slate-400/15"></div>
           </div>
         </div>
 

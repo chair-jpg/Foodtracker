@@ -1116,12 +1116,12 @@ function setFieldBusy(busy, statusText = "") {
     if (input) input.classList.add("field-whoosh");
     if (label && statusText) label.textContent = statusText;
     if (overlay) overlay.classList.remove("hidden");
-    if (placeholder) placeholder.classList.remove("hidden");
+    if (placeholder) placeholder.classList.add("is-open");
   } else {
     if (frame) frame.classList.remove("is-busy");
     if (input) input.classList.remove("field-whoosh");
     if (overlay) overlay.classList.add("hidden");
-    if (placeholder) placeholder.classList.add("hidden");
+    if (placeholder) placeholder.classList.remove("is-open");
   }
 }
 
@@ -1159,7 +1159,7 @@ async function toggleVoiceRecording() {
       label.textContent = "";
       label.classList.add("hidden");
       btn.disabled = true;
-      setFieldBusy(true, "Analyzing…");
+      setFieldBusy(true, "Analyzing");
 
       try {
         const finalMime = _mediaRecorder.mimeType || mimeType || "audio/mp4";
@@ -1238,7 +1238,7 @@ async function handleParseFood() {
 
   const btn = document.getElementById("parse-btn");
   btn.disabled = true;
-  setFieldBusy(true, "Analyzing…");
+  setFieldBusy(true, "Analyzing");
   document.getElementById("parsed-preview").classList.add("hidden");
 
   try {
@@ -1263,7 +1263,9 @@ function renderParsedDraft() {
     wrap.classList.add("hidden");
     return;
   }
-  wrap.classList.remove("hidden");
+  wrap.classList.remove("hidden", "preview-fade-in");
+  void wrap.offsetWidth;
+  wrap.classList.add("preview-fade-in");
 
   const list = document.getElementById("parsed-items-list");
   // Group items belonging to the same "Meal: <Name>" into 1 clean collapsible preview card
@@ -1753,7 +1755,9 @@ function renderLibraryDraft() {
     wrap.classList.add("hidden");
     return;
   }
-  wrap.classList.remove("hidden");
+  wrap.classList.remove("hidden", "preview-fade-in");
+  void wrap.offsetWidth;
+  wrap.classList.add("preview-fade-in");
 
   if (draft.kind === "meal") {
     const totKcal = Math.round((draft.meal_items || []).reduce((s, x) => s + x.kcal, 0));

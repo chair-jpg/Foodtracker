@@ -368,17 +368,17 @@ button {
   transition: height 75ms ease-out;
 }
 
-/* Calm, High-Tech Liquid Border + Smooth Breathing Sheen Inside Text Field */
+/* Dreamy Organic Aurora Wave Strictly Inside the Text Field */
 .chat-field-frame {
   padding: 1.5px;
   background: transparent;
-  transition: background 0.35s ease;
+  transition: background 0.45s ease;
 }
 
 .chat-field-frame.is-busy {
-  background: linear-gradient(120deg, rgba(6, 182, 212, 0.55), rgba(99, 102, 241, 0.45), rgba(56, 189, 248, 0.55), rgba(6, 182, 212, 0.55));
+  background: linear-gradient(120deg, rgba(56, 189, 248, 0.7), rgba(129, 140, 248, 0.65), rgba(45, 212, 191, 0.65), rgba(56, 189, 248, 0.7));
   background-size: 300% 100%;
-  animation: border-flow 3.2s ease-in-out infinite;
+  animation: border-flow 4s ease-in-out infinite;
 }
 
 @keyframes border-flow {
@@ -387,52 +387,116 @@ button {
   100% { background-position: 0% 50%; }
 }
 
+.field-aurora-overlay {
+  background: rgba(244, 248, 255, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+html[data-theme="dark"] .field-aurora-overlay {
+  background: rgba(11, 16, 28, 0.92);
+}
+
+.aurora-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(20px);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.aurora-orb-1 {
+  width: 62%;
+  height: 150%;
+  top: -35%;
+  left: -15%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.58) 0%, transparent 70%);
+  animation: aurora-wave-1 4.2s ease-in-out infinite;
+}
+
+.aurora-orb-2 {
+  width: 58%;
+  height: 155%;
+  bottom: -40%;
+  right: -12%;
+  background: radial-gradient(circle, rgba(129, 140, 248, 0.55) 0%, transparent 70%);
+  animation: aurora-wave-2 5s ease-in-out infinite;
+}
+
+.aurora-orb-3 {
+  width: 48%;
+  height: 130%;
+  top: -15%;
+  left: 30%;
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.48) 0%, transparent 72%);
+  animation: aurora-wave-3 5.6s ease-in-out infinite;
+}
+
+@keyframes aurora-wave-1 {
+  0%, 100% { transform: translate(0%, 0%) scale(1); }
+  50% { transform: translate(55%, 18%) scale(1.18); }
+}
+
+@keyframes aurora-wave-2 {
+  0%, 100% { transform: translate(0%, 0%) scale(1.05); }
+  50% { transform: translate(-52%, -18%) scale(0.92); }
+}
+
+@keyframes aurora-wave-3 {
+  0%, 100% { transform: translate(-18%, 12%) scale(0.95); }
+  50% { transform: translate(26%, -16%) scale(1.16); }
+}
+
+.field-status-text {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #334155;
+  animation: calm-breathe 2.4s ease-in-out infinite;
+}
+
+html[data-theme="dark"] .field-status-text {
+  color: #cbd5e1;
+}
+
+@keyframes calm-breathe {
+  0%, 100% { opacity: 0.52; }
+  50% { opacity: 0.96; }
+}
+
 .field-whoosh {
-  background: linear-gradient(
-    115deg,
-    rgba(241, 246, 253, 0.96) 0%,
-    rgba(219, 238, 254, 0.92) 38%,
-    rgba(224, 231, 255, 0.94) 55%,
-    rgba(241, 246, 253, 0.96) 100%
-  ) !important;
-  background-size: 280% 100% !important;
   border-color: transparent !important;
   color: transparent !important;
-  animation: field-whoosh-sweep 2.6s ease-in-out infinite;
 }
 
 .field-whoosh::placeholder {
   color: transparent !important;
 }
 
-html[data-theme="dark"] .field-whoosh {
-  background: linear-gradient(
-    115deg,
-    rgba(13, 19, 32, 0.96) 0%,
-    rgba(6, 182, 212, 0.18) 40%,
-    rgba(99, 102, 241, 0.20) 56%,
-    rgba(13, 19, 32, 0.96) 100%
-  ) !important;
-  background-size: 280% 100% !important;
+/* Smooth Collapsible Placeholder & Preview Reveal */
+.collapsible-panel {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateY(-6px);
+  transition: max-height 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-#field-status-overlay {
-  animation: calm-breathe 2.2s ease-in-out infinite;
+.collapsible-panel.is-open {
+  max-height: 120px;
+  opacity: 1;
+  transform: translateY(0);
 }
 
-@keyframes calm-breathe {
-  0%, 100% { opacity: 0.68; }
-  50% { opacity: 1; }
+@keyframes preview-fade-in {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 
-html[data-theme="dark"] #field-status-label {
-  color: #93c5fd !important;
-}
-
-@keyframes field-whoosh-sweep {
-  0% { background-position: 100% 0; }
-  50% { background-position: 0% 0; }
-  100% { background-position: 100% 0; }
+.preview-fade-in {
+  animation: preview-fade-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Native iOS Swipe-Left-to-Delete Row (Single-Tap Guaranteed, Zero Red Bleed) */
@@ -508,26 +572,13 @@ html[data-theme="dark"] .swipe-content.water-row:hover {
 }
 
 .preview-placeholder-card {
-  background: linear-gradient(
-    115deg,
-    rgba(241, 246, 253, 0.92) 0%,
-    rgba(219, 238, 254, 0.85) 40%,
-    rgba(224, 231, 255, 0.88) 58%,
-    rgba(241, 246, 253, 0.92) 100%
-  );
-  background-size: 280% 100%;
-  animation: field-whoosh-sweep 2.6s ease-in-out infinite;
+  background: rgba(241, 246, 253, 0.92);
+  border: 1px solid rgba(14, 165, 233, 0.14);
 }
 
 html[data-theme="dark"] .preview-placeholder-card {
-  background: linear-gradient(
-    115deg,
-    rgba(16, 22, 36, 0.9) 0%,
-    rgba(6, 182, 212, 0.14) 42%,
-    rgba(99, 102, 241, 0.16) 58%,
-    rgba(16, 22, 36, 0.9) 100%
-  );
-  background-size: 280% 100%;
+  background: rgba(16, 22, 36, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.14);
 }
 
 /* Slower, Graceful Preview Card Collapse (glides cleanly downward toward list) */

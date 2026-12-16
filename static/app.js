@@ -2930,14 +2930,14 @@ function renderFoodRowHtml(f) {
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0 flex-1 lg:flex lg:items-center lg:justify-between lg:gap-3">
             <div class="text-[13.5px] lg:text-[13px] font-medium text-slate-900 leading-snug truncate">${escapeHtml(f.name)}${showBrand ? ` <span class="text-[11.5px] font-normal text-slate-400">· ${escapeHtml(brandClean)}</span>` : ""}</div>
-            <div class="text-[11.5px] font-normal text-slate-400 leading-tight mt-px lg:mt-0 shrink-0 tabular-nums">${Math.round(f.kcal_per_100g)} kcal · <span class="${f.protein_per_100g >= 10 ? "text-indigo-500 font-semibold" : "text-slate-400"}">${f.protein_per_100g}g P</span></div>
+            <div class="text-[11.5px] font-normal text-slate-400 leading-tight mt-px lg:mt-0 shrink-0 tabular-nums">${Math.round(f.kcal_per_100g)} kcal</div>
           </div>
           <button onclick="event.stopPropagation(); openQuickLogModal(${f.id})" class="pill-quick !py-1 !px-2.5 !text-[11px] shrink-0">+ Add</button>
         </div>
         ${
           expanded
             ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
-                <div class="font-medium">${brandClean && !/^(generic|generic de|generic eu|fresh)$/i.test(brandClean) ? `<span class="text-slate-700 font-semibold">${escapeHtml(brandClean)}</span> · ` : ""}C ${f.carbs_per_100g}g · F ${f.fat_per_100g}g · Default ${f.default_serving_g}g</div>
+                <div class="font-medium">${brandClean && !/^(generic|generic de|generic eu|fresh)$/i.test(brandClean) ? `<span class="text-slate-700 font-semibold">${escapeHtml(brandClean)}</span> · ` : ""}P ${f.protein_per_100g}g · C ${f.carbs_per_100g}g · F ${f.fat_per_100g}g · Default ${f.default_serving_g}g</div>
                 <div class="grid grid-cols-2 gap-2.5 w-full mt-1">
                   <button onclick="openFoodModal(${f.id})" class="btn-soft row-action-btn w-full">Edit</button>
                   <button onclick="deleteFood(${f.id}, true)" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>
@@ -3199,14 +3199,14 @@ function renderMealsList() {
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0 flex-1 lg:flex lg:items-center lg:justify-between lg:gap-3">
                 <div class="text-[13.5px] lg:text-[13px] font-medium text-slate-900 leading-snug truncate">${escapeHtml(m.name)}</div>
-                <div class="text-[11.5px] font-normal text-slate-400 leading-tight mt-px lg:mt-0 shrink-0 tabular-nums">${Math.round(m.total_kcal)} kcal · <span class="text-indigo-500 font-semibold">${Math.round(m.total_protein_g)}g P</span></div>
+                <div class="text-[11.5px] font-normal text-slate-400 leading-tight mt-px lg:mt-0 shrink-0 tabular-nums">${Math.round(m.total_kcal)} kcal</div>
               </div>
               <button onclick="event.stopPropagation(); logMealTemplate(${m.id}, this)" class="pill-quick !py-1 !px-2.5 !text-[11px] shrink-0">+ Add</button>
             </div>
             ${
               expanded
                 ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
-                    <div class="font-medium">${summary}</div>
+                    <div class="font-medium"><span class="text-indigo-500 font-semibold">${Math.round(m.total_protein_g)}g P</span> · ${summary}</div>
                     <div class="grid grid-cols-2 gap-2.5 w-full mt-1">
                       <button onclick="openMealModal(${m.id})" class="btn-soft row-action-btn w-full">Edit</button>
                       <button onclick="deleteMeal(${m.id}, true)" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>

@@ -1276,6 +1276,11 @@ html[data-theme="dark"] .cat-pill.active {
   .foods-area-meals    { grid-area: fmeals; }
   .foods-area-controls { grid-area: fcontrols; }
   .foods-area-library  { grid-area: flibrary; }
+
+  .pill-quick {
+    font-size: 0.74rem;
+    padding: 0.3rem 0.72rem;
+  }
 }
 
 

@@ -758,21 +758,21 @@ function renderDay(data) {
   }
 
   const foodHeaderHtml = hasLogs
-    ? `<div class="cat-card-header px-4 py-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-100">
+    ? `<div class="cat-card-header px-3.5 lg:px-4 py-1 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-100">
         <span>Item</span>
         <div class="flex items-center gap-2 lg:gap-4 shrink-0">
           <span class="hidden lg:inline-block w-24 text-right">Amount</span>
-          <span class="w-11 text-right">kcal</span>
-          <span class="w-10 text-right">Prot</span>
+          <span class="w-10 text-right">kcal</span>
+          <span class="w-9 text-right">Prot</span>
         </div>
       </div>`
     : "";
 
   const formatProtCell = (p) => {
     const rounded = Math.round(p);
-    if (rounded >= 10) return `<span class="w-10 text-right font-semibold text-indigo-500">${rounded}g</span>`;
-    if (rounded > 0) return `<span class="w-10 text-right text-slate-400">${rounded}g</span>`;
-    return `<span class="w-10 text-right text-slate-300">—</span>`;
+    if (rounded >= 10) return `<span class="w-9 text-right font-semibold text-indigo-500">${rounded}g</span>`;
+    if (rounded > 0) return `<span class="w-9 text-right text-slate-400">${rounded}g</span>`;
+    return `<span class="w-9 text-right text-slate-300">—</span>`;
   };
 
   const foodRowsHtml = groupedEntries
@@ -786,17 +786,17 @@ function renderDay(data) {
         return `
           <div data-row-key="${entry.key}" class="swipe-item ${isFresh ? "row-enter" : ""}">
             <button type="button" class="swipe-delete-bg" onclick='event.stopPropagation(); deleteLogGroup(${idsJson}, "${entry.key}")'>Delete</button>
-            <div class="swipe-content log-row px-4 py-2.5 lg:py-2" onclick="handleRowClick('${entry.key}', this)">
-            <div class="flex items-center justify-between gap-2.5">
+            <div class="swipe-content log-row px-3.5 py-[7px] lg:px-4 lg:py-[6px]" onclick="handleRowClick('${entry.key}', this)">
+            <div class="flex items-center justify-between gap-2">
               <div class="min-w-0 flex-1 lg:flex lg:items-baseline lg:gap-2">
-                <div class="text-[15px] lg:text-[13.5px] font-semibold text-slate-900 truncate">${escapeHtml(entry.mealName)}</div>
-                <div class="text-xs font-medium text-slate-400 mt-0.5 lg:mt-0 truncate">
+                <div class="text-[13.5px] lg:text-[13px] font-medium text-slate-900 leading-snug truncate">${escapeHtml(entry.mealName)}</div>
+                <div class="text-[11.5px] font-normal text-slate-400 leading-tight mt-px lg:mt-0 truncate">
                   <span class="whitespace-nowrap">${entry.items.length} items ${expanded ? "▴" : "▾"}</span><span class="lg:hidden"> · ${entry.items.map((x) => `${escapeHtml(x.food_name)} (${x.grams}g)`).join(" · ")}</span>
                 </div>
               </div>
-              <div class="flex items-center gap-2 lg:gap-4 shrink-0 tabular-nums text-[14px] lg:text-[13px]">
+              <div class="flex items-center gap-2 lg:gap-4 shrink-0 tabular-nums text-[13px] lg:text-[12.5px]">
                 <span class="hidden lg:inline-block w-24 text-right text-xs text-slate-400">Meal</span>
-                <span class="w-11 text-right font-semibold text-slate-900">${totKcal}</span>
+                <span class="w-10 text-right font-semibold text-slate-900">${totKcal}</span>
                 ${formatProtCell(totProt)}
               </div>
             </div>
@@ -838,15 +838,15 @@ function renderDay(data) {
       return `
         <div data-row-key="log-${item.id}" class="swipe-item ${isFresh ? "row-enter" : ""}">
           <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteLog(${item.id})">Delete</button>
-          <div class="swipe-content log-row px-4 py-2.5 lg:py-2" onclick="handleRowClick(${item.id}, this)">
-          <div class="flex items-center justify-between gap-2.5">
+          <div class="swipe-content log-row px-3.5 py-[7px] lg:px-4 lg:py-[6px]" onclick="handleRowClick(${item.id}, this)">
+          <div class="flex items-center justify-between gap-2">
             <div class="min-w-0 flex-1">
-              <div class="text-[15px] lg:text-[13.5px] font-semibold lg:font-medium text-slate-900 truncate">${escapeHtml(item.food_name)}</div>
-              ${gramsText ? `<div class="lg:hidden text-xs font-medium text-slate-400 mt-0.5">${gramsText}</div>` : ""}
+              <div class="text-[13.5px] lg:text-[13px] font-medium text-slate-900 leading-snug truncate">${escapeHtml(item.food_name)}</div>
+              ${gramsText ? `<div class="lg:hidden text-[11.5px] font-normal text-slate-400 leading-tight mt-px">${gramsText}</div>` : ""}
             </div>
-            <div class="flex items-center gap-2 lg:gap-4 shrink-0 tabular-nums text-[14px] lg:text-[13px]">
+            <div class="flex items-center gap-2 lg:gap-4 shrink-0 tabular-nums text-[13px] lg:text-[12.5px]">
               <span class="hidden lg:inline-block w-24 text-right text-xs text-slate-400 truncate">${gramsText || "—"}</span>
-              <span class="w-11 text-right font-semibold text-slate-900">${Math.round(item.kcal)}</span>
+              <span class="w-10 text-right font-semibold text-slate-900">${Math.round(item.kcal)}</span>
               ${formatProtCell(item.protein_g)}
             </div>
           </div>
@@ -877,13 +877,13 @@ function renderDay(data) {
     waterRowHtml = `
       <div data-row-key="water" class="swipe-item ${hasLogs ? "border-t-2 border-sky-100/90" : ""}">
         <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteDayWater()">Delete</button>
-        <div class="swipe-content water-row px-4 py-2.5 lg:py-2" onclick="handleRowClick('water', this)">
+        <div class="swipe-content water-row px-3.5 py-[7px] lg:px-4 lg:py-[6px]" onclick="handleRowClick('water', this)">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
-            <svg class="w-4 h-4 text-cyan-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
-            <span class="text-[15px] lg:text-[13.5px] font-semibold lg:font-medium text-slate-900">Water</span>
+            <svg class="w-3.5 h-3.5 text-cyan-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+            <span class="text-[13.5px] lg:text-[13px] font-medium text-slate-900">Water</span>
           </div>
-          <span class="num-bold px-3 py-0.5 rounded-full text-sm lg:text-xs font-bold bg-sky-100/80 text-sky-700">${data.water_ml} ml</span>
+          <span class="num-bold px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100/80 text-sky-700">${data.water_ml} ml</span>
         </div>
         ${
           waExpanded
@@ -903,13 +903,13 @@ function renderDay(data) {
     weightRowHtml = `
       <div data-row-key="weight" class="swipe-item ${hasLogs && !hasWater ? "border-t-2 border-emerald-100/90" : ""}">
         <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteDayWeight()">Delete</button>
-        <div class="swipe-content weight-row px-4 py-2.5 lg:py-2" onclick="handleRowClick('weight', this)">
+        <div class="swipe-content weight-row px-3.5 py-[7px] lg:px-4 lg:py-[6px]" onclick="handleRowClick('weight', this)">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
-            <svg class="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 10a4 4 0 0 1 8 0"/><path d="M12 10l2-2"/></svg>
-            <span class="text-[15px] lg:text-[13.5px] font-semibold lg:font-medium text-slate-900">Body Weight</span>
+            <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 10a4 4 0 0 1 8 0"/><path d="M12 10l2-2"/></svg>
+            <span class="text-[13.5px] lg:text-[13px] font-medium text-slate-900">Body Weight</span>
           </div>
-          <span class="num-bold px-3 py-0.5 rounded-full text-sm lg:text-xs font-bold bg-emerald-100/80 text-emerald-700">${Number(data.weight_kg).toFixed(2)} kg</span>
+          <span class="num-bold px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100/80 text-emerald-700">${Number(data.weight_kg).toFixed(2)} kg</span>
         </div>
         ${
           wExpanded
@@ -2926,13 +2926,13 @@ function renderFoodRowHtml(f) {
   return `
     <div data-row-key="food-${f.id}" class="swipe-item">
       <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteFood(${f.id}, true)">Delete</button>
-      <div class="swipe-content log-row px-4 py-3 lg:py-2" onclick="toggleFoodExpand(${f.id}, this)">
+      <div class="swipe-content log-row px-3.5 py-[7px] lg:px-4 lg:py-[6px]" onclick="toggleFoodExpand(${f.id}, this)">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0 flex-1 lg:flex lg:items-center lg:justify-between lg:gap-3">
-            <div class="text-[15px] lg:text-[13.5px] font-semibold lg:font-medium text-slate-900 truncate">${escapeHtml(f.name)}${showBrand ? ` <span class="text-xs font-normal text-slate-400">· ${escapeHtml(brandClean)}</span>` : ""}</div>
-            <div class="text-xs font-medium text-slate-400 mt-0.5 lg:mt-0 shrink-0 tabular-nums">${Math.round(f.kcal_per_100g)} kcal · <span class="${f.protein_per_100g >= 10 ? "text-indigo-500 font-semibold" : "text-slate-400"}">${f.protein_per_100g}g P</span></div>
+            <div class="text-[13.5px] lg:text-[13px] font-medium text-slate-900 leading-snug truncate">${escapeHtml(f.name)}${showBrand ? ` <span class="text-[11.5px] font-normal text-slate-400">· ${escapeHtml(brandClean)}</span>` : ""}</div>
+            <div class="text-[11.5px] font-normal text-slate-400 leading-tight mt-px lg:mt-0 shrink-0 tabular-nums">${Math.round(f.kcal_per_100g)} kcal · <span class="${f.protein_per_100g >= 10 ? "text-indigo-500 font-semibold" : "text-slate-400"}">${f.protein_per_100g}g P</span></div>
           </div>
-          <button onclick="event.stopPropagation(); openQuickLogModal(${f.id})" class="pill-quick lg:!py-1 lg:!px-2.5 lg:!text-[11px] shrink-0">+ Add</button>
+          <button onclick="event.stopPropagation(); openQuickLogModal(${f.id})" class="pill-quick !py-1 !px-2.5 !text-[11px] shrink-0">+ Add</button>
         </div>
         ${
           expanded
@@ -3195,13 +3195,13 @@ function renderMealsList() {
       return `
         <div data-row-key="meal-${m.id}" class="swipe-item">
           <button type="button" class="swipe-delete-bg" onclick="event.stopPropagation(); deleteMeal(${m.id}, true)">Delete</button>
-          <div class="swipe-content log-row px-4 py-3 lg:py-2" onclick="toggleMealExpand(${m.id}, this)">
+          <div class="swipe-content log-row px-3.5 py-[7px] lg:px-4 lg:py-[6px]" onclick="toggleMealExpand(${m.id}, this)">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0 flex-1 lg:flex lg:items-center lg:justify-between lg:gap-3">
-                <div class="text-[15px] lg:text-[13.5px] font-semibold lg:font-medium text-slate-900 truncate">${escapeHtml(m.name)}</div>
-                <div class="text-xs font-medium text-slate-400 mt-0.5 lg:mt-0 shrink-0 tabular-nums">${Math.round(m.total_kcal)} kcal · <span class="text-indigo-500 font-semibold">${Math.round(m.total_protein_g)}g P</span></div>
+                <div class="text-[13.5px] lg:text-[13px] font-medium text-slate-900 leading-snug truncate">${escapeHtml(m.name)}</div>
+                <div class="text-[11.5px] font-normal text-slate-400 leading-tight mt-px lg:mt-0 shrink-0 tabular-nums">${Math.round(m.total_kcal)} kcal · <span class="text-indigo-500 font-semibold">${Math.round(m.total_protein_g)}g P</span></div>
               </div>
-              <button onclick="event.stopPropagation(); logMealTemplate(${m.id}, this)" class="pill-quick lg:!py-1 lg:!px-2.5 lg:!text-[11px] shrink-0">+ Add</button>
+              <button onclick="event.stopPropagation(); logMealTemplate(${m.id}, this)" class="pill-quick !py-1 !px-2.5 !text-[11px] shrink-0">+ Add</button>
             </div>
             ${
               expanded

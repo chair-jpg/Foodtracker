@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.categories import infer_food_category, normalize_category
 from app.config import settings
 from app.gemini_helper import generate_json_with_fallback
 from app.models import AppState, Food, MealTemplate
@@ -300,6 +301,7 @@ Return ONLY valid JSON:
   "name": "Clean food name",
   "brand": "Brand if mentioned, else empty string",
   "aliases": "comma-separated common German/English aliases",
+  "category": "one of: protein, grains, produce, dairy, pantry, meals, other",
   "default_serving_g": 100,
   "default_serving_label": "e.g. 100 g or 1 Stück (120 g)",
   "kcal_per_100g": 0,
@@ -322,16 +324,27 @@ Return ONLY valid JSON:
     if not isinstance(data, dict):
         raise RuntimeError("Unexpected Gemini autofill format")
 
+    fname = str(data.get("name") or query).strip()[:160]
+    fbrand = str(data.get("brand") or "").strip()[:120]
+    faliases = str(data.get("aliases") or "").strip()[:250]
+    fkcal = round(_safe_float(data.get("kcal_per_100g")), 1)
+    fprot = round(_safe_float(data.get("protein_per_100g")), 1)
+    fcarbs = round(_safe_float(data.get("carbs_per_100g")), 1)
+    ffat = round(_safe_float(data.get("fat_per_100g")), 1)
+    fcat = normalize_category(data.get("category")) or infer_food_category(
+        fname, fbrand, faliases, fkcal, fprot, fcarbs, ffat
+    )
     return FoodCreate(
-        name=str(data.get("name") or query).strip()[:160],
-        brand=str(data.get("brand") or "").strip()[:120],
-        aliases=str(data.get("aliases") or "").strip()[:250],
+        name=fname,
+        brand=fbrand,
+        aliases=faliases,
+        category=fcat,
         default_serving_g=max(1.0, _safe_float(data.get("default_serving_g"), 100.0)),
         default_serving_label=str(data.get("default_serving_label") or "100 g").strip()[:80],
-        kcal_per_100g=round(_safe_float(data.get("kcal_per_100g")), 1),
-        protein_per_100g=round(_safe_float(data.get("protein_per_100g")), 1),
-        carbs_per_100g=round(_safe_float(data.get("carbs_per_100g")), 1),
-        fat_per_100g=round(_safe_float(data.get("fat_per_100g")), 1),
+        kcal_per_100g=fkcal,
+        protein_per_100g=fprot,
+        carbs_per_100g=fcarbs,
+        fat_per_100g=ffat,
         fiber_per_100g=round(_safe_float(data.get("fiber_per_100g")), 1),
         sugar_per_100g=round(_safe_float(data.get("sugar_per_100g")), 1),
         sodium_mg_per_100g=round(_safe_float(data.get("sodium_mg_per_100g")), 1),
@@ -375,6 +388,7 @@ Return ONLY valid JSON:
     "name": "Clean food name",
     "brand": "",
     "aliases": "comma-separated aliases",
+    "category": "one of: protein, grains, produce, dairy, pantry, meals, other",
     "default_serving_g": 100,
     "default_serving_label": "100 g",
     "kcal_per_100g": 0,
@@ -495,16 +509,27 @@ Return ONLY valid JSON:
     raw_food = data.get("food") or {}
     if not isinstance(raw_food, dict):
         raw_food = {}
+    fname = str(raw_food.get("name") or "New Food").strip()[:160]
+    fbrand = str(raw_food.get("brand") or "").strip()[:120]
+    faliases = str(raw_food.get("aliases") or "").strip()[:250]
+    fkcal = round(_safe_float(raw_food.get("kcal_per_100g")), 1)
+    fprot = round(_safe_float(raw_food.get("protein_per_100g")), 1)
+    fcarbs = round(_safe_float(raw_food.get("carbs_per_100g")), 1)
+    ffat = round(_safe_float(raw_food.get("fat_per_100g")), 1)
+    fcat = normalize_category(raw_food.get("category")) or infer_food_category(
+        fname, fbrand, faliases, fkcal, fprot, fcarbs, ffat
+    )
     food_obj = FoodCreate(
-        name=str(raw_food.get("name") or "New Food").strip()[:160],
-        brand=str(raw_food.get("brand") or "").strip()[:120],
-        aliases=str(raw_food.get("aliases") or "").strip()[:250],
+        name=fname,
+        brand=fbrand,
+        aliases=faliases,
+        category=fcat,
         default_serving_g=max(1.0, _safe_float(raw_food.get("default_serving_g"), 100.0)),
         default_serving_label=str(raw_food.get("default_serving_label") or "100 g").strip()[:80],
-        kcal_per_100g=round(_safe_float(raw_food.get("kcal_per_100g")), 1),
-        protein_per_100g=round(_safe_float(raw_food.get("protein_per_100g")), 1),
-        carbs_per_100g=round(_safe_float(raw_food.get("carbs_per_100g")), 1),
-        fat_per_100g=round(_safe_float(raw_food.get("fat_per_100g")), 1),
+        kcal_per_100g=fkcal,
+        protein_per_100g=fprot,
+        carbs_per_100g=fcarbs,
+        fat_per_100g=ffat,
         fiber_per_100g=round(_safe_float(raw_food.get("fiber_per_100g")), 1),
         sugar_per_100g=round(_safe_float(raw_food.get("sugar_per_100g")), 1),
         sodium_mg_per_100g=round(_safe_float(raw_food.get("sodium_mg_per_100g")), 1),

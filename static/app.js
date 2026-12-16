@@ -2,10 +2,21 @@
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 48; // r = 48 -> 301.593
 
+const FOOD_CATEGORIES = [
+  { key: "protein", label: "Protein & Legumes" },
+  { key: "grains", label: "Grains & Bakery" },
+  { key: "produce", label: "Fruits & Veggies" },
+  { key: "dairy", label: "Dairy" },
+  { key: "pantry", label: "Nuts, Oils & Sauces" },
+  { key: "meals", label: "Meals & Treats" },
+  { key: "other", label: "Other" },
+];
+
 const state = {
   date: toISODate(new Date()),
   activeTab: "today",
   foods: [],
+  foodCategory: "all",
   meals: [],
   dayData: null,
   dayCache: {},
@@ -2150,41 +2161,115 @@ async function loadFoods(q = "") {
   }
 }
 
-function renderFoodsList() {
-  const list = document.getElementById("foods-list");
-  if (!state.foods.length) {
-    list.innerHTML = `<div class="p-6 text-center text-sm text-slate-400">No foods found</div>`;
+function renderFoodRowHtml(f) {
+  const expanded = state.expandedFoodId === f.id;
+  return `
+    <div data-row-key="food-${f.id}" class="swipe-item">
+      <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteFood(${f.id}, true)" onclick="event.stopPropagation(); deleteFood(${f.id}, true)">Delete</button>
+      <div class="swipe-content log-row px-4 py-3.5" onclick="toggleFoodExpand(${f.id}, this)">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(f.name)}</div>
+            <div class="text-xs font-medium text-slate-400 mt-0.5">${Math.round(f.kcal_per_100g)} kcal · <span class="text-indigo-500 font-semibold">${f.protein_per_100g}g P</span></div>
+          </div>
+          <button onclick="event.stopPropagation(); openQuickLogModal(${f.id})" class="pill-quick shrink-0">+ Add</button>
+        </div>
+        ${
+          expanded
+            ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
+                <div class="font-medium">C ${f.carbs_per_100g}g · F ${f.fat_per_100g}g · Default ${f.default_serving_g}g</div>
+                <div class="grid grid-cols-2 gap-2.5 w-full mt-1">
+                  <button onclick="openFoodModal(${f.id})" class="btn-soft row-action-btn w-full">Edit</button>
+                  <button onclick="deleteFood(${f.id}, true)" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>
+                </div>
+              </div>`
+            : ""
+        }
+      </div>
+    </div>`;
+}
+
+function renderFoodCategoryPills() {
+  const strip = document.getElementById("food-category-strip");
+  if (!strip) return;
+  const counts = {};
+  state.foods.forEach((f) => {
+    const c = f.category || "other";
+    counts[c] = (counts[c] || 0) + 1;
+  });
+  const activeCats = FOOD_CATEGORIES.filter((c) => counts[c.key] > 0);
+  if (activeCats.length <= 1) {
+    strip.innerHTML = "";
     return;
   }
-  list.innerHTML = state.foods
-    .map((f) => {
-      const expanded = state.expandedFoodId === f.id;
-      return `
-        <div data-row-key="food-${f.id}" class="swipe-item">
-          <button type="button" class="swipe-delete-bg" ontouchend="event.preventDefault(); event.stopPropagation(); deleteFood(${f.id}, true)" onclick="event.stopPropagation(); deleteFood(${f.id}, true)">Delete</button>
-          <div class="swipe-content log-row px-4 py-3.5" onclick="toggleFoodExpand(${f.id}, this)">
-            <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-[15px] font-semibold text-slate-900 truncate">${escapeHtml(f.name)}</div>
-                <div class="text-xs font-medium text-slate-400 mt-0.5">${Math.round(f.kcal_per_100g)} kcal · <span class="text-indigo-500 font-semibold">${f.protein_per_100g}g P</span></div>
-              </div>
-              <button onclick="event.stopPropagation(); openQuickLogModal(${f.id})" class="pill-quick shrink-0">+ Add</button>
-            </div>
-            ${
-              expanded
-                ? `<div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" onclick="event.stopPropagation()">
-                    <div class="font-medium">C ${f.carbs_per_100g}g · F ${f.fat_per_100g}g · Default ${f.default_serving_g}g</div>
-                    <div class="grid grid-cols-2 gap-2.5 w-full mt-1">
-                      <button onclick="openFoodModal(${f.id})" class="btn-soft row-action-btn w-full">Edit</button>
-                      <button onclick="deleteFood(${f.id}, true)" class="btn-soft row-action-btn w-full !text-rose-600 hover:!bg-rose-50">Delete</button>
-                    </div>
-                  </div>`
-                : ""
-            }
-          </div>
-        </div>`;
-    })
-    .join("");
+  const pills = [
+    `<button type="button" onclick="selectFoodCategory('all')" class="cat-pill ${state.foodCategory === "all" ? "active" : ""}">All</button>`,
+    ...activeCats.map(
+      (c) =>
+        `<button type="button" onclick="selectFoodCategory('${c.key}')" class="cat-pill ${state.foodCategory === c.key ? "active" : ""}">${escapeHtml(c.label)}</button>`
+    ),
+  ];
+  strip.innerHTML = pills.join("");
+}
+
+window.selectFoodCategory = function (cat) {
+  state.foodCategory = cat;
+  renderFoodsList();
+};
+
+function renderFoodsList() {
+  const list = document.getElementById("foods-list");
+  renderFoodCategoryPills();
+
+  if (!state.foods.length) {
+    list.innerHTML = `<div class="card p-6 text-center text-sm text-slate-400">No foods found</div>`;
+    return;
+  }
+
+  const searchVal = (document.getElementById("food-search")?.value || "").trim();
+
+  // When searching, show a flat instant-results card across all categories
+  if (searchVal) {
+    list.innerHTML = `<div class="card divide-y divide-slate-100 overflow-hidden">${state.foods.map(renderFoodRowHtml).join("")}</div>`;
+    attachSwipeHandlers(list);
+    return;
+  }
+
+  // If a specific category pill is selected, show just that category's card
+  if (state.foodCategory !== "all") {
+    const filtered = state.foods.filter((f) => (f.category || "other") === state.foodCategory);
+    if (!filtered.length) {
+      state.foodCategory = "all";
+      renderFoodCategoryPills();
+    } else {
+      list.innerHTML = `<div class="card divide-y divide-slate-100 overflow-hidden">${filtered.map(renderFoodRowHtml).join("")}</div>`;
+      attachSwipeHandlers(list);
+      return;
+    }
+  }
+
+  // "All" view: grouped cleanly by category
+  const buckets = new Map();
+  FOOD_CATEGORIES.forEach((c) => buckets.set(c.key, []));
+  state.foods.forEach((f) => {
+    const key = buckets.has(f.category) ? f.category : "other";
+    buckets.get(key).push(f);
+  });
+
+  const sections = [];
+  for (const cat of FOOD_CATEGORIES) {
+    const items = buckets.get(cat.key);
+    if (!items || !items.length) continue;
+    sections.push(`
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between px-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${escapeHtml(cat.label)}</span>
+          <span class="text-[11px] font-mono text-slate-400/80">${items.length}</span>
+        </div>
+        <div class="card divide-y divide-slate-100 overflow-hidden">${items.map(renderFoodRowHtml).join("")}</div>
+      </div>`);
+  }
+  list.innerHTML = sections.join("");
   attachSwipeHandlers(list);
 }
 
@@ -2211,6 +2296,7 @@ window.openFoodModal = function (foodId = null) {
     form.elements.name.value = f.name;
     form.elements.brand.value = f.brand;
     form.elements.aliases.value = f.aliases;
+    if (form.elements.category) form.elements.category.value = f.category || "";
     form.elements.default_serving_g.value = f.default_serving_g;
     form.elements.default_serving_label.value = f.default_serving_label;
     form.elements.kcal_per_100g.value = f.kcal_per_100g;
@@ -2244,6 +2330,7 @@ async function handleAutofillFood() {
     form.elements.name.value = f.name;
     form.elements.brand.value = f.brand;
     form.elements.aliases.value = f.aliases;
+    if (form.elements.category) form.elements.category.value = f.category || "";
     form.elements.default_serving_g.value = f.default_serving_g;
     form.elements.default_serving_label.value = f.default_serving_label;
     form.elements.kcal_per_100g.value = f.kcal_per_100g;
@@ -2270,6 +2357,7 @@ async function submitFoodForm(e) {
     name: fd.get("name"),
     brand: fd.get("brand") || "",
     aliases: fd.get("aliases") || "",
+    category: fd.get("category") || "",
     default_serving_g: parseFloat(fd.get("default_serving_g")) || 100,
     default_serving_label: fd.get("default_serving_label") || "100 g",
     kcal_per_100g: parseFloat(fd.get("kcal_per_100g")) || 0,

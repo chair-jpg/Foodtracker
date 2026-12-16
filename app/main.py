@@ -11,9 +11,10 @@ from typing import Any
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func
+from sqlalchemy import func, inspect, text
 from sqlalchemy.orm import Session
 
+from app.categories import infer_food_category, normalize_category
 from app.config import BASE_DIR, settings
 from app.database import Base, SessionLocal, engine, get_db
 from app.gemini_service import (
@@ -78,6 +79,11 @@ def _ensure_db_ready() -> None:
     if _db_initialized:
         return
     Base.metadata.create_all(bind=engine)
+    # Safe column migration for existing SQLite / Postgres DBs
+    cols = {c["name"] for c in inspect(engine).get_columns("foods")}
+    if "category" not in cols:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE foods ADD COLUMN category VARCHAR(40) NOT NULL DEFAULT ''"))
     db = SessionLocal()
     try:
         ensure_defaults(db)
@@ -167,7 +173,20 @@ def list_foods(q: str = "", db: Session = Depends(get_db)):
 
 @app.post("/api/foods", response_model=FoodOut, status_code=201)
 def create_food(payload: FoodCreate, db: Session = Depends(get_db)):
-    food = Food(**payload.model_dump())
+    data = payload.model_dump()
+    cat = normalize_category(data.get("category"))
+    if not cat:
+        cat = infer_food_category(
+            data["name"],
+            data.get("brand", ""),
+            data.get("aliases", ""),
+            data.get("kcal_per_100g", 0.0),
+            data.get("protein_per_100g", 0.0),
+            data.get("carbs_per_100g", 0.0),
+            data.get("fat_per_100g", 0.0),
+        )
+    data["category"] = cat
+    food = Food(**data)
     db.add(food)
     db.commit()
     db.refresh(food)
@@ -179,8 +198,22 @@ def update_food(food_id: int, payload: FoodUpdate, db: Session = Depends(get_db)
     food = db.get(Food, food_id)
     if not food:
         raise HTTPException(status_code=404, detail="Food not found")
-    for k, v in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    for k, v in updates.items():
+        if k == "category":
+            continue
         setattr(food, k, v)
+    if "category" in updates:
+        cat = normalize_category(updates["category"])
+        food.category = cat or infer_food_category(
+            food.name,
+            food.brand,
+            food.aliases,
+            food.kcal_per_100g,
+            food.protein_per_100g,
+            food.carbs_per_100g,
+            food.fat_per_100g,
+        )
     db.commit()
     db.refresh(food)
     return food

@@ -927,3 +927,41 @@ html[data-theme="dark"] .bg-emerald-50 {
   border-color: rgba(16, 185, 129, 0.25) !important;
 }
 
+/* ==================== FOOD CATEGORY FILTER PILLS ==================== */
+.cat-pill {
+  flex-shrink: 0;
+  padding: 0.38rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+  white-space: nowrap;
+}
+
+.cat-pill:active {
+  transform: scale(0.96);
+}
+
+.cat-pill.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+}
+
+html[data-theme="dark"] .cat-pill {
+  color: #94a3b8;
+  background: rgba(16, 21, 32, 0.78);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+html[data-theme="dark"] .cat-pill.active {
+  background: #f8fafc;
+  color: #07090f;
+  border-color: #f8fafc;
+}
+
+

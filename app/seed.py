@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
+from app.categories import infer_food_category
 from app.models import AppState, Food, GoalSettings, MealTemplate, MealTemplateItem
 
 STARTER_FOODS = [
@@ -663,6 +664,23 @@ def seed_starter_meals(db: Session) -> None:
     db.commit()
 
 
+def backfill_food_categories(db: Session) -> None:
+    uncategorized = db.query(Food).filter((Food.category == "") | (Food.category.is_(None))).all()
+    if not uncategorized:
+        return
+    for f in uncategorized:
+        f.category = infer_food_category(
+            f.name,
+            f.brand,
+            f.aliases,
+            f.kcal_per_100g,
+            f.protein_per_100g,
+            f.carbs_per_100g,
+            f.fat_per_100g,
+        )
+    db.commit()
+
+
 def ensure_defaults(db: Session) -> None:
     goals = db.get(GoalSettings, 1)
     if goals is None:
@@ -676,6 +694,7 @@ def ensure_defaults(db: Session) -> None:
                 db.add(Food(**item))
             db.commit()
         seed_starter_meals(db)
+        backfill_food_categories(db)
         db.add(AppState(key="starter_seeded", value="1"))
         db.add(AppState(key="burrito_v2_meal_v1", value="1"))
         db.commit()
@@ -694,3 +713,6 @@ def ensure_defaults(db: Session) -> None:
         seed_starter_meals(db)
         db.add(AppState(key="burrito_v2_meal_v1", value="1"))
         db.commit()
+
+    # Auto-categorize any existing foods that don't have a category yet
+    backfill_food_categories(db)

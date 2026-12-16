@@ -19,6 +19,7 @@ class Food(Base):
     name: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
     brand: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     aliases: Mapped[str] = mapped_column(String(250), default="", nullable=False)
+    category: Mapped[str] = mapped_column(String(40), default="", nullable=False)
     default_serving_g: Mapped[float] = mapped_column(Float, default=100.0, nullable=False)
     default_serving_label: Mapped[str] = mapped_column(String(80), default="100 g", nullable=False)
 

@@ -348,8 +348,9 @@
         </div>
       </div>
 
-      <div>
+      <div class="space-y-2.5">
         <input id="food-search" type="search" class="input-clean w-full !bg-white shadow-xs" placeholder="Search foods..." />
+        <div id="food-category-strip" class="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1"></div>
       </div>
 
       <div id="meals-section" class="space-y-2 hidden">
@@ -359,7 +360,7 @@
 
       <div class="space-y-2">
         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1.5">Food Library · per 100 g</h3>
-        <div id="foods-list" class="card divide-y divide-slate-100 overflow-hidden"></div>
+        <div id="foods-list" class="space-y-3.5"></div>
       </div>
     </section>
 
@@ -666,8 +667,21 @@
         </label>
 
         <details class="col-span-2">
-          <summary class="cursor-pointer text-slate-400 hover:text-slate-700 font-semibold">More fields (brand, fiber, sugar, sodium)</summary>
+          <summary class="cursor-pointer text-slate-400 hover:text-slate-700 font-semibold">More fields (category, brand, fiber, sugar, sodium)</summary>
           <div class="grid grid-cols-2 gap-3 mt-2.5">
+            <label class="col-span-2 space-y-1">
+              <span class="text-slate-500">Category</span>
+              <select name="category" class="input-clean w-full">
+                <option value="">Auto (smart)</option>
+                <option value="protein">Protein & Legumes</option>
+                <option value="grains">Grains & Bakery</option>
+                <option value="produce">Fruits & Veggies</option>
+                <option value="dairy">Dairy</option>
+                <option value="pantry">Nuts, Oils & Sauces</option>
+                <option value="meals">Meals & Treats</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
             <label class="space-y-1">
               <span class="text-slate-500">Brand</span>
               <input name="brand" class="input-clean w-full" />

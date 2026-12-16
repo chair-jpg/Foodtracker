@@ -259,6 +259,10 @@ html[data-theme="dark"] .photo-btn-active {
   border-color: rgba(56, 189, 248, 0.45) !important;
 }
 
+.composer-row:not(.is-expanded) .composer-submit-btn {
+  display: none;
+}
+
 .composer-row.is-expanded {
   flex-wrap: wrap;
 }

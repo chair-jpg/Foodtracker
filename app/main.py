@@ -389,7 +389,6 @@ def log_meal_template(meal_id: int, payload: LogMealTemplateRequest, db: Session
             source="meal_template",
             notes=f"Meal: {tpl.name}",
         )
-        it.food.use_count += 1
         db.add(entry)
         created.append(entry)
     db.commit()
@@ -410,7 +409,9 @@ def _build_log_entry(payload: FoodLogCreate, db: Session) -> FoodLog:
 
     fac = grams / 100.0
     if food is not None:
-        food.use_count += 1
+        is_meal_component = payload.source == "meal_template" or (payload.notes or "").startswith("Meal: ")
+        if not is_meal_component:
+            food.use_count += 1
         food_name = payload.food_name or food.name
         kcal = payload.kcal if payload.kcal is not None else round(food.kcal_per_100g * fac, 1)
         protein = payload.protein_g if payload.protein_g is not None else round(food.protein_per_100g * fac, 1)
@@ -540,12 +541,30 @@ def get_day_summary(log_date: str, db: Session = Depends(get_db)):
         db.commit()
         db.refresh(goals)
 
-    quick_foods = (
-        db.query(Food)
-        .order_by(Food.use_count.desc(), Food.is_favorite.desc(), Food.name.asc())
+    # Quick foods: rank by standalone logs ONLY (exclude ingredients logged only inside Meal templates)
+    standalone_rows = (
+        db.query(FoodLog.food_id, func.count(FoodLog.id).label("cnt"))
+        .filter(
+            FoodLog.food_id.isnot(None),
+            FoodLog.source != "meal_template",
+            ~FoodLog.notes.like("Meal: %"),
+        )
+        .group_by(FoodLog.food_id)
+        .order_by(func.count(FoodLog.id).desc())
         .limit(5)
         .all()
     )
+    standalone_ids = [r[0] for r in standalone_rows]
+    if standalone_ids:
+        foods_by_id = {f.id: f for f in db.query(Food).filter(Food.id.in_(standalone_ids)).all()}
+        quick_foods = [foods_by_id[fid] for fid in standalone_ids if fid in foods_by_id]
+    else:
+        quick_foods = (
+            db.query(Food)
+            .order_by(Food.is_favorite.desc(), Food.name.asc())
+            .limit(5)
+            .all()
+        )
 
     # Also include most-used saved meal templates (counted from food_logs)
     templates = db.query(MealTemplate).all()

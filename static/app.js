@@ -458,6 +458,20 @@ function bindEvents() {
     if (e.persisted) syncOnResume();
   });
 
+  // Gentle 15s background sync while visible (so side-by-side desktop + phone stay in sync automatically)
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    if (state.isRecording || state.isLibraryRecording || _openSwipeEl) return;
+    if (state.activeTab === "today") {
+      loadDay();
+    } else if (state.activeTab === "foods") {
+      loadFoods(document.getElementById("food-search")?.value || "");
+      loadMeals();
+    } else if (state.activeTab === "trends") {
+      loadAnalytics();
+    }
+  }, 15000);
+
   // Goals
   document.getElementById("goals-form").addEventListener("submit", submitGoals);
 }
@@ -477,6 +491,8 @@ function switchTab(tab) {
   } else if (tab === "foods") {
     loadFoods(document.getElementById("food-search").value);
     loadMeals();
+  } else if (tab === "today") {
+    loadDay();
   }
 }
 
@@ -538,10 +554,13 @@ async function loadDay() {
   }
   try {
     const data = await api(`/api/day/${targetDate}`);
+    const prevJson = state.dayData && state.date === targetDate ? JSON.stringify(state.dayData) : "";
     state.dayCache[targetDate] = data;
     if (state.date === targetDate) {
       state.dayData = data;
-      renderDay(data);
+      if (JSON.stringify(data) !== prevJson) {
+        renderDay(data);
+      }
     }
     // Quietly prefetch adjacent days so ‹ and › feel 0ms instant
     prefetchDay(shiftDate(targetDate, -1));

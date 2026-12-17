@@ -1393,20 +1393,44 @@ html[data-theme="dark"] .coach-status-overlay {
   border-color: rgba(56, 189, 248, 0.35);
 }
 
-.coach-word-in {
-  display: inline;
-  animation: coach-word-flow 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+.coach-bubble-reveal {
+  animation: coach-bubble-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes coach-word-flow {
+@keyframes coach-bubble-rise {
   0% {
     opacity: 0;
-    filter: blur(2px);
+    transform: translateY(8px);
   }
   100% {
     opacity: 1;
-    filter: blur(0);
+    transform: translateY(0);
   }
+}
+
+.coach-text-curtain {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 64%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 64%, transparent 100%);
+  -webkit-mask-size: 100% 280%;
+  mask-size: 100% 280%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: coach-curtain-sweep 0.78s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes coach-curtain-sweep {
+  0% {
+    -webkit-mask-position: 0% 100%;
+    mask-position: 0% 100%;
+  }
+  100% {
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+  }
+}
+
+.coach-actions-reveal {
+  animation: coach-bubble-rise 0.35s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both;
 }
 
 

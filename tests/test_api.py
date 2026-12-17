@@ -429,6 +429,7 @@ def test_coach_chat_and_apply_actions(client: TestClient):
     }
     with patch("app.gemini_service.settings.GEMINI_API_KEY", "test-key"), patch(
         "app.gemini_service.generate_json_with_fallback",
+        autospec=True,
         return_value=(fake_coach, "gemini-3.1-flash-lite"),
     ):
         chat_res = client.post(

@@ -3834,7 +3834,7 @@ function renderCoachMessages() {
           ${prompts
             .map(
               (p) =>
-                `<button type="button" onclick="sendCoachQuickPrompt(${JSON.stringify(p)})" class="pill-quick !py-1.5 !px-3 !text-xs">${escapeHtml(p)}</button>`
+                `<button type="button" data-prompt="${escapeHtml(p)}" onclick="sendCoachQuickPrompt(this.dataset.prompt)" class="pill-quick !py-1.5 !px-3 !text-xs">${escapeHtml(p)}</button>`
             )
             .join("")}
         </div>

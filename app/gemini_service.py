@@ -842,9 +842,9 @@ Return ONLY valid JSON:
 
     cached = _get_cached_model(db)
     data, model_used = generate_json_with_fallback(
+        prompt,
         api_key=api_key,
-        prompt=prompt,
-        preferred_model=cached or None,
+        preferred_cached=cached,
         max_output_tokens=1600,
     )
     if model_used and model_used != cached:

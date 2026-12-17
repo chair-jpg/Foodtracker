@@ -3823,13 +3823,13 @@ function renderCoachMessages() {
 
   if (!coachMessages.length && !coachBusy) {
     const prompts = [
-      "Was soll ich heute noch essen?",
-      "Wie ausgeglichen war mein letzter Monat?",
-      "Protein-Ideen aus meiner Library",
+      "What should I eat for the rest of today?",
+      "How balanced was my last 30 days?",
+      "High-protein ideas from my library",
     ];
     el.innerHTML = `
       <div class="py-6 px-2 text-center space-y-3">
-        <div class="text-xs text-slate-400">Frag nach Essensideen, 30-Tage-Auswertung oder lass Einträge direkt korrigieren.</div>
+        <div class="text-xs text-slate-400">Ask for meal ideas, a 30-day nutrition check, or quick edits to your logs &amp; library.</div>
         <div class="flex flex-wrap justify-center gap-1.5 pt-1">
           ${prompts
             .map(
@@ -3868,8 +3868,8 @@ function renderCoachMessages() {
             <div class="coach-action-card px-3 py-2.5 space-y-2 text-xs">
               <div class="font-medium text-slate-800">${escapeHtml(act.summary)}</div>
               <div class="flex items-center justify-end gap-1.5">
-                <button type="button" ${disabled} onclick="dismissCoachAction(${mIdx}, ${aIdx})" class="btn-soft !py-1 !px-2.5 text-[11px]">Abbrechen</button>
-                <button type="button" ${disabled} onclick="applyCoachAction(${mIdx}, ${aIdx})" class="btn-accent !py-1 !px-3 text-[11px]">${st === "applying" ? "…" : "Bestätigen"}</button>
+                <button type="button" ${disabled} onclick="dismissCoachAction(${mIdx}, ${aIdx})" class="btn-soft !py-1 !px-2.5 text-[11px]">Cancel</button>
+                <button type="button" ${disabled} onclick="applyCoachAction(${mIdx}, ${aIdx})" class="btn-accent !py-1 !px-3 text-[11px]">${st === "applying" ? "…" : "Confirm"}</button>
               </div>
             </div>`;
         })
@@ -3944,7 +3944,7 @@ async function sendCoachMessage() {
     coachMessages.push({ role: "assistant", content: res.reply, actions });
     saveCoachHistory();
   } catch (err) {
-    coachMessages.push({ role: "assistant", content: `Fehler: ${err.message || "Chat fehlgeschlagen"}` });
+    coachMessages.push({ role: "assistant", content: `Error: ${err.message || "Chat request failed"}` });
   } finally {
     coachBusy = false;
     renderCoachMessages();
@@ -3995,7 +3995,7 @@ window.applyCoachAction = async function (mIdx, aIdx) {
   } catch (err) {
     act._status = "pending";
     renderCoachMessages();
-    showToast(err.message || "Aktion fehlgeschlagen", true);
+    showToast(err.message || "Action failed", true);
   }
 };
 

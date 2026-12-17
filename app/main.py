@@ -947,9 +947,9 @@ def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
                     lg.food_id = food.id
                 updated_logs += 1
         db.commit()
-        extra = f" (+ {updated_logs} Log-Einträge)" if updated_logs else ""
+        extra = f" (+ {updated_logs} log entries)" if updated_logs else ""
         return CoachApplyResponse(
-            message=f"'{old_name}' → '{new_name}' aktualisiert{extra}",
+            message=f"Renamed '{old_name}' → '{new_name}'{extra}",
             refresh=["day", "foods", "meals"],
         )
 
@@ -993,7 +993,7 @@ def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
                 lg.food_name = food.name
         db.commit()
         return CoachApplyResponse(
-            message=f"'{food.name}' aktualisiert",
+            message=f"Updated '{food.name}'",
             refresh=["day", "foods", "meals"],
         )
 
@@ -1031,7 +1031,7 @@ def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
             log.grams = new_g
         db.commit()
         return CoachApplyResponse(
-            message=f"{log.food_name} auf {new_g:g} g geändert ({log.kcal:.0f} kcal)",
+            message=f"Updated {log.food_name} to {new_g:g} g ({log.kcal:.0f} kcal)",
             refresh=["day", "trends"],
         )
 
@@ -1046,7 +1046,7 @@ def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
         db.delete(log)
         db.commit()
         return CoachApplyResponse(
-            message=f"'{fname}' gelöscht",
+            message=f"Deleted '{fname}'",
             refresh=["day", "trends"],
         )
 
@@ -1081,7 +1081,7 @@ def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
         db.add(entry)
         db.commit()
         return CoachApplyResponse(
-            message=f"{food.name} ({g:g} g · {entry.kcal:.0f} kcal) geloggt",
+            message=f"Logged {food.name} ({g:g} g · {entry.kcal:.0f} kcal)",
             refresh=["day", "trends"],
         )
 
@@ -1110,7 +1110,7 @@ def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
             raise HTTPException(status_code=400, detail="No valid goal fields provided")
         db.commit()
         return CoachApplyResponse(
-            message="Ziele aktualisiert",
+            message="Goals updated",
             refresh=["day", "goals", "trends"],
         )
 

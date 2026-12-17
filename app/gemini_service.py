@@ -850,7 +850,7 @@ Return ONLY valid JSON:
     if model_used and model_used != cached:
         _set_cached_model(db, model_used)
 
-    reply = str(data.get("reply") or "").strip() or "Ich habe leider keine Antwort erzeugen können."
+    reply = str(data.get("reply") or "").strip() or "Sorry, I couldn't generate a response."
     raw_actions = data.get("actions") or []
     actions: list[CoachAction] = []
     if isinstance(raw_actions, list):

@@ -927,12 +927,18 @@
 
     <div class="p-2.5 border-t border-slate-100 shrink-0">
       <div class="flex items-end gap-1.5">
-        <textarea
-          id="coach-input"
-          rows="1"
-          class="input-clean flex-1 resize-none !py-2 !px-3 text-[13px] leading-snug max-h-[100px]"
-          placeholder="Ask or edit something..."
-        ></textarea>
+        <div id="coach-field-frame" class="relative flex-1 min-w-0 rounded-2xl">
+          <textarea
+            id="coach-input"
+            rows="1"
+            class="input-clean w-full block resize-none !py-2 !px-3 text-[13px] leading-snug max-h-[140px]"
+            placeholder="Ask or edit something..."
+          ></textarea>
+          <div id="coach-status-overlay" class="coach-status-overlay hidden absolute inset-0 rounded-2xl flex items-center justify-center gap-2 pointer-events-none z-10">
+            <span class="pulse-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span id="coach-status-label" class="text-[11px] font-medium tracking-wider uppercase text-slate-500">Transcribing</span>
+          </div>
+        </div>
         <button id="coach-voice-btn" type="button" class="btn-soft inline-flex items-center justify-center w-9 h-9 !p-0 shrink-0" title="Voice input" aria-label="Voice input">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
         </button>

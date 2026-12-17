@@ -3779,6 +3779,43 @@ let coachMessages = [];
 let coachBusy = false;
 let _coachRecorder = null;
 let _coachAudioChunks = [];
+let _coachTypeTimer = null;
+
+function autoGrowCoachInput(inp) {
+  if (!inp) return;
+  inp.style.height = "auto";
+  const maxH = 140;
+  const next = Math.min(maxH, Math.max(36, inp.scrollHeight));
+  inp.style.height = `${next}px`;
+  inp.style.overflowY = inp.scrollHeight > maxH ? "auto" : "hidden";
+}
+
+function setCoachInputStatus(mode, labelText = "Transcribing") {
+  const overlay = document.getElementById("coach-status-overlay");
+  const label = document.getElementById("coach-status-label");
+  const sendBtn = document.getElementById("coach-send-btn");
+  const inp = document.getElementById("coach-input");
+  if (mode === "transcribing") {
+    if (label) label.textContent = labelText;
+    if (overlay) overlay.classList.remove("hidden");
+    if (sendBtn) sendBtn.disabled = true;
+  } else if (mode === "recording") {
+    if (overlay) overlay.classList.add("hidden");
+    if (inp) inp.placeholder = "Listening...";
+    if (sendBtn) sendBtn.disabled = true;
+  } else {
+    if (overlay) overlay.classList.add("hidden");
+    if (inp) inp.placeholder = "Ask or edit something...";
+    if (sendBtn) sendBtn.disabled = false;
+  }
+}
+
+function stopCoachTyping() {
+  if (_coachTypeTimer) {
+    clearInterval(_coachTypeTimer);
+    _coachTypeTimer = null;
+  }
+}
 
 function loadCoachHistory() {
   try {
@@ -3817,7 +3854,7 @@ function formatCoachText(text) {
   return safe;
 }
 
-function renderCoachMessages() {
+function renderCoachMessages(typingIdx = -1) {
   const el = document.getElementById("coach-messages");
   if (!el) return;
 
@@ -3875,10 +3912,12 @@ function renderCoachMessages() {
         })
         .join("");
 
+      const isTyping = mIdx === typingIdx;
+      const bubbleContent = isTyping ? `<span id="coach-typing-target"></span><span class="coach-cursor"></span>` : formatCoachText(m.content);
       return `
         <div class="flex flex-col items-start space-y-1.5">
-          <div class="coach-bubble-ai px-3.5 py-2.5 max-w-[92%] break-words">${formatCoachText(m.content)}</div>
-          ${actionsHtml ? `<div class="w-full max-w-[92%] space-y-1.5">${actionsHtml}</div>` : ""}
+          <div class="coach-bubble-ai px-3.5 py-2.5 max-w-[92%] break-words">${bubbleContent}</div>
+          ${actionsHtml && !isTyping ? `<div class="w-full max-w-[92%] space-y-1.5">${actionsHtml}</div>` : ""}
         </div>`;
     })
     .join("");
@@ -3919,21 +3958,62 @@ window.sendCoachQuickPrompt = function (text) {
   sendCoachMessage();
 };
 
+function streamCoachMessage(mIdx) {
+  stopCoachTyping();
+  const msg = coachMessages[mIdx];
+  if (!msg) {
+    renderCoachMessages();
+    return;
+  }
+  const fullText = msg.content || "";
+  if (fullText.length <= 12) {
+    renderCoachMessages();
+    return;
+  }
+  renderCoachMessages(mIdx);
+  const target = document.getElementById("coach-typing-target");
+  const scroller = document.getElementById("coach-messages");
+  if (!target) {
+    renderCoachMessages();
+    return;
+  }
+  // Fast, crisp reveal (~0.4s - 1.1s total regardless of length)
+  const totalSteps = Math.min(72, Math.max(18, Math.ceil(fullText.length / 7)));
+  const charsPerTick = Math.max(2, Math.ceil(fullText.length / totalSteps));
+  let pos = 0;
+  _coachTypeTimer = setInterval(() => {
+    pos = Math.min(fullText.length, pos + charsPerTick);
+    // Snap cleanly to next space when close so words don't jitter mid-character
+    if (pos < fullText.length) {
+      const nextSpace = fullText.indexOf(" ", pos);
+      if (nextSpace !== -1 && nextSpace - pos <= 5) pos = nextSpace;
+    }
+    target.innerHTML = formatCoachText(fullText.slice(0, pos));
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    if (pos >= fullText.length) {
+      stopCoachTyping();
+      renderCoachMessages();
+    }
+  }, 16);
+}
+
 async function sendCoachMessage() {
   if (coachBusy) return;
   const inp = document.getElementById("coach-input");
   const text = (inp ? inp.value : "").trim();
   if (!text) return;
 
+  stopCoachTyping();
   if (inp) {
     inp.value = "";
-    inp.style.height = "auto";
+    autoGrowCoachInput(inp);
   }
   coachMessages.push({ role: "user", content: text });
   saveCoachHistory();
   coachBusy = true;
   renderCoachMessages();
 
+  let newMsgIdx = -1;
   try {
     const payloadMsgs = coachMessages.slice(-14).map((m) => ({ role: m.role, content: m.content }));
     const res = await api("/api/coach/chat", {
@@ -3942,12 +4022,17 @@ async function sendCoachMessage() {
     });
     const actions = (res.actions || []).map((a) => ({ ...a, _status: "pending" }));
     coachMessages.push({ role: "assistant", content: res.reply, actions });
+    newMsgIdx = coachMessages.length - 1;
     saveCoachHistory();
   } catch (err) {
     coachMessages.push({ role: "assistant", content: `Error: ${err.message || "Chat request failed"}` });
   } finally {
     coachBusy = false;
-    renderCoachMessages();
+    if (newMsgIdx >= 0) {
+      streamCoachMessage(newMsgIdx);
+    } else {
+      renderCoachMessages();
+    }
   }
 }
 
@@ -4023,6 +4108,7 @@ async function toggleCoachVoice() {
       stream.getTracks().forEach((t) => t.stop());
       btn.classList.remove("voice-recording");
       btn.disabled = true;
+      setCoachInputStatus("transcribing", "Transcribing");
       try {
         const finalMime = _coachRecorder.mimeType || mimeType || "audio/mp4";
         const blob = new Blob(_coachAudioChunks, { type: finalMime });
@@ -4035,16 +4121,21 @@ async function toggleCoachVoice() {
         const transcript = ((tRes && (tRes.text || tRes.transcript)) || "").trim();
         if (transcript) {
           inp.value = inp.value ? `${inp.value} ${transcript}` : transcript;
+          autoGrowCoachInput(inp);
           inp.focus();
+          inp.setSelectionRange(inp.value.length, inp.value.length);
         }
       } catch (err) {
         showToast(err.message, true);
       } finally {
         btn.disabled = false;
+        setCoachInputStatus("idle");
+        autoGrowCoachInput(inp);
       }
     };
     _coachRecorder.start();
     btn.classList.add("voice-recording");
+    setCoachInputStatus("recording");
   } catch {
     showToast("Microphone permission denied", true);
   }
@@ -4066,6 +4157,7 @@ function initCoachChat() {
   if (closeBtn) closeBtn.addEventListener("click", () => setCoachOpen(false));
   if (clearBtn) {
     clearBtn.addEventListener("click", () => {
+      stopCoachTyping();
       coachMessages = [];
       saveCoachHistory();
       renderCoachMessages();
@@ -4074,10 +4166,7 @@ function initCoachChat() {
   if (sendBtn) sendBtn.addEventListener("click", sendCoachMessage);
   if (voiceBtn) voiceBtn.addEventListener("click", toggleCoachVoice);
   if (inp) {
-    inp.addEventListener("input", () => {
-      inp.style.height = "auto";
-      inp.style.height = `${Math.min(100, inp.scrollHeight)}px`;
-    });
+    inp.addEventListener("input", () => autoGrowCoachInput(inp));
     inp.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();

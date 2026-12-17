@@ -1380,4 +1380,33 @@ html[data-theme="dark"] .coach-action-card {
   border-color: rgba(56, 189, 248, 0.25);
 }
 
+.coach-status-overlay {
+  background: linear-gradient(120deg, rgba(224, 242, 254, 0.92), rgba(238, 242, 255, 0.94), rgba(224, 242, 254, 0.92));
+  background-size: 200% 100%;
+  animation: shimmer-move 1.8s linear infinite;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+html[data-theme="dark"] .coach-status-overlay {
+  background: linear-gradient(120deg, rgba(15, 23, 42, 0.94), rgba(30, 58, 138, 0.65), rgba(15, 23, 42, 0.94));
+  background-size: 200% 100%;
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.coach-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 0.95em;
+  margin-left: 2px;
+  vertical-align: -0.1em;
+  border-radius: 999px;
+  background: #3b82f6;
+  animation: coach-blink 0.65s ease-in-out infinite;
+}
+
+@keyframes coach-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.15; }
+}
+
 

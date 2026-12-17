@@ -3772,4 +3772,325 @@ async function submitGoals(e) {
   }
 }
 
+// ---------- Floating Nutrition Coach Chat (24h ephemeral) ----------
+const COACH_STORAGE_KEY = "ft_coach_chat_v1";
+const COACH_TTL_MS = 24 * 60 * 60 * 1000;
+let coachMessages = [];
+let coachBusy = false;
+let _coachRecorder = null;
+let _coachAudioChunks = [];
+
+function loadCoachHistory() {
+  try {
+    const raw = localStorage.getItem(COACH_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.ts || Date.now() - parsed.ts > COACH_TTL_MS) {
+      localStorage.removeItem(COACH_STORAGE_KEY);
+      return [];
+    }
+    return Array.isArray(parsed.messages) ? parsed.messages : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCoachHistory() {
+  try {
+    if (!coachMessages.length) {
+      localStorage.removeItem(COACH_STORAGE_KEY);
+      return;
+    }
+    localStorage.setItem(
+      COACH_STORAGE_KEY,
+      JSON.stringify({ ts: Date.now(), messages: coachMessages.slice(-24) })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function formatCoachText(text) {
+  let safe = escapeHtml(text || "");
+  safe = safe.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  safe = safe.replace(/\n/g, "<br>");
+  return safe;
+}
+
+function renderCoachMessages() {
+  const el = document.getElementById("coach-messages");
+  if (!el) return;
+
+  if (!coachMessages.length && !coachBusy) {
+    const prompts = [
+      "Was soll ich heute noch essen?",
+      "Wie ausgeglichen war mein letzter Monat?",
+      "Protein-Ideen aus meiner Library",
+    ];
+    el.innerHTML = `
+      <div class="py-6 px-2 text-center space-y-3">
+        <div class="text-xs text-slate-400">Frag nach Essensideen, 30-Tage-Auswertung oder lass Einträge direkt korrigieren.</div>
+        <div class="flex flex-wrap justify-center gap-1.5 pt-1">
+          ${prompts
+            .map(
+              (p) =>
+                `<button type="button" onclick="sendCoachQuickPrompt(${JSON.stringify(p)})" class="pill-quick !py-1.5 !px-3 !text-xs">${escapeHtml(p)}</button>`
+            )
+            .join("")}
+        </div>
+      </div>`;
+    return;
+  }
+
+  let html = coachMessages
+    .map((m, mIdx) => {
+      if (m.role === "user") {
+        return `
+          <div class="flex justify-end">
+            <div class="coach-bubble-user px-3.5 py-2 max-w-[85%] break-words">${formatCoachText(m.content)}</div>
+          </div>`;
+      }
+      const actionsHtml = (m.actions || [])
+        .map((act, aIdx) => {
+          const st = act._status || "pending";
+          if (st === "applied") {
+            return `
+              <div class="coach-action-card px-3 py-2 text-xs flex items-center justify-between gap-2">
+                <span class="text-emerald-600 font-semibold">✓ ${escapeHtml(act._result || act.summary)}</span>
+              </div>`;
+          }
+          if (st === "dismissed") {
+            return `
+              <div class="coach-action-card px-3 py-1.5 text-[11px] text-slate-400 line-through">${escapeHtml(act.summary)}</div>`;
+          }
+          const disabled = st === "applying" ? "disabled" : "";
+          return `
+            <div class="coach-action-card px-3 py-2.5 space-y-2 text-xs">
+              <div class="font-medium text-slate-800">${escapeHtml(act.summary)}</div>
+              <div class="flex items-center justify-end gap-1.5">
+                <button type="button" ${disabled} onclick="dismissCoachAction(${mIdx}, ${aIdx})" class="btn-soft !py-1 !px-2.5 text-[11px]">Abbrechen</button>
+                <button type="button" ${disabled} onclick="applyCoachAction(${mIdx}, ${aIdx})" class="btn-accent !py-1 !px-3 text-[11px]">${st === "applying" ? "…" : "Bestätigen"}</button>
+              </div>
+            </div>`;
+        })
+        .join("");
+
+      return `
+        <div class="flex flex-col items-start space-y-1.5">
+          <div class="coach-bubble-ai px-3.5 py-2.5 max-w-[92%] break-words">${formatCoachText(m.content)}</div>
+          ${actionsHtml ? `<div class="w-full max-w-[92%] space-y-1.5">${actionsHtml}</div>` : ""}
+        </div>`;
+    })
+    .join("");
+
+  if (coachBusy) {
+    html += `
+      <div class="flex justify-start">
+        <div class="coach-bubble-ai px-3.5 py-2.5 inline-flex items-center gap-2 text-xs text-slate-500">
+          <span class="pulse-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span>Thinking</span>
+        </div>
+      </div>`;
+  }
+
+  el.innerHTML = html;
+  el.scrollTop = el.scrollHeight;
+}
+
+function setCoachOpen(open) {
+  const panel = document.getElementById("coach-panel");
+  const iconOpen = document.getElementById("coach-fab-icon-open");
+  const iconClose = document.getElementById("coach-fab-icon-close");
+  if (!panel) return;
+  panel.classList.toggle("hidden", !open);
+  if (iconOpen) iconOpen.classList.toggle("hidden", open);
+  if (iconClose) iconClose.classList.toggle("hidden", !open);
+  if (open) {
+    coachMessages = loadCoachHistory();
+    renderCoachMessages();
+    const inp = document.getElementById("coach-input");
+    if (inp && window.innerWidth >= 640) setTimeout(() => inp.focus(), 60);
+  }
+}
+
+window.sendCoachQuickPrompt = function (text) {
+  const inp = document.getElementById("coach-input");
+  if (inp) inp.value = text;
+  sendCoachMessage();
+};
+
+async function sendCoachMessage() {
+  if (coachBusy) return;
+  const inp = document.getElementById("coach-input");
+  const text = (inp ? inp.value : "").trim();
+  if (!text) return;
+
+  if (inp) {
+    inp.value = "";
+    inp.style.height = "auto";
+  }
+  coachMessages.push({ role: "user", content: text });
+  saveCoachHistory();
+  coachBusy = true;
+  renderCoachMessages();
+
+  try {
+    const payloadMsgs = coachMessages.slice(-14).map((m) => ({ role: m.role, content: m.content }));
+    const res = await api("/api/coach/chat", {
+      method: "POST",
+      body: JSON.stringify({ messages: payloadMsgs, active_date: state.date }),
+    });
+    const actions = (res.actions || []).map((a) => ({ ...a, _status: "pending" }));
+    coachMessages.push({ role: "assistant", content: res.reply, actions });
+    saveCoachHistory();
+  } catch (err) {
+    coachMessages.push({ role: "assistant", content: `Fehler: ${err.message || "Chat fehlgeschlagen"}` });
+  } finally {
+    coachBusy = false;
+    renderCoachMessages();
+  }
+}
+
+window.dismissCoachAction = function (mIdx, aIdx) {
+  const msg = coachMessages[mIdx];
+  if (!msg || !msg.actions || !msg.actions[aIdx]) return;
+  msg.actions[aIdx]._status = "dismissed";
+  saveCoachHistory();
+  renderCoachMessages();
+};
+
+window.applyCoachAction = async function (mIdx, aIdx) {
+  const msg = coachMessages[mIdx];
+  if (!msg || !msg.actions || !msg.actions[aIdx]) return;
+  const act = msg.actions[aIdx];
+  if (act._status === "applying" || act._status === "applied") return;
+
+  act._status = "applying";
+  renderCoachMessages();
+
+  try {
+    const res = await api("/api/coach/apply", {
+      method: "POST",
+      body: JSON.stringify({
+        action: { type: act.type, summary: act.summary, params: act.params || {} },
+        active_date: state.date,
+      }),
+    });
+    act._status = "applied";
+    act._result = res.message || act.summary;
+    saveCoachHistory();
+    renderCoachMessages();
+    showToast(`✓ ${act._result}`);
+
+    const refs = new Set(res.refresh || ["day"]);
+    const jobs = [];
+    if (refs.has("day")) jobs.push(loadDay());
+    if (refs.has("foods")) jobs.push(loadFoods(document.getElementById("food-search")?.value || ""));
+    if (refs.has("meals")) jobs.push(loadMeals());
+    if (refs.has("goals")) jobs.push(loadGoalsForm());
+    if (refs.has("trends") && !document.getElementById("tab-trends").classList.contains("hidden")) {
+      jobs.push(loadTrends());
+    }
+    await Promise.all(jobs);
+  } catch (err) {
+    act._status = "pending";
+    renderCoachMessages();
+    showToast(err.message || "Aktion fehlgeschlagen", true);
+  }
+};
+
+async function toggleCoachVoice() {
+  const btn = document.getElementById("coach-voice-btn");
+  const inp = document.getElementById("coach-input");
+  if (!btn || !inp) return;
+
+  if (_coachRecorder && _coachRecorder.state === "recording") {
+    _coachRecorder.stop();
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return showToast("Voice recording not supported in this browser", true);
+  }
+  try {
+    const stream = await getSpeechStream();
+    const { recorder, mimeType } = createSpeechRecorder(stream);
+    _coachRecorder = recorder;
+    _coachAudioChunks = [];
+    _coachRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) _coachAudioChunks.push(e.data);
+    };
+    _coachRecorder.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      btn.classList.remove("voice-recording");
+      btn.disabled = true;
+      try {
+        const finalMime = _coachRecorder.mimeType || mimeType || "audio/mp4";
+        const blob = new Blob(_coachAudioChunks, { type: finalMime });
+        if (blob.size < 200) return;
+        const b64 = await blobToDataUrl(blob);
+        const tRes = await api("/api/transcribe-audio", {
+          method: "POST",
+          body: JSON.stringify({ audio_base64: b64, mime_type: finalMime }),
+        });
+        const transcript = ((tRes && (tRes.text || tRes.transcript)) || "").trim();
+        if (transcript) {
+          inp.value = inp.value ? `${inp.value} ${transcript}` : transcript;
+          inp.focus();
+        }
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    };
+    _coachRecorder.start();
+    btn.classList.add("voice-recording");
+  } catch {
+    showToast("Microphone permission denied", true);
+  }
+}
+
+function initCoachChat() {
+  coachMessages = loadCoachHistory();
+  const fab = document.getElementById("coach-fab");
+  const closeBtn = document.getElementById("coach-close-btn");
+  const clearBtn = document.getElementById("coach-clear-btn");
+  const sendBtn = document.getElementById("coach-send-btn");
+  const voiceBtn = document.getElementById("coach-voice-btn");
+  const inp = document.getElementById("coach-input");
+  const panel = document.getElementById("coach-panel");
+
+  if (fab && panel) {
+    fab.addEventListener("click", () => setCoachOpen(panel.classList.contains("hidden")));
+  }
+  if (closeBtn) closeBtn.addEventListener("click", () => setCoachOpen(false));
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      coachMessages = [];
+      saveCoachHistory();
+      renderCoachMessages();
+    });
+  }
+  if (sendBtn) sendBtn.addEventListener("click", sendCoachMessage);
+  if (voiceBtn) voiceBtn.addEventListener("click", toggleCoachVoice);
+  if (inp) {
+    inp.addEventListener("input", () => {
+      inp.style.height = "auto";
+      inp.style.height = `${Math.min(100, inp.scrollHeight)}px`;
+    });
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendCoachMessage();
+      }
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && panel && !panel.classList.contains("hidden")) {
+      setCoachOpen(false);
+    }
+  });
+}
+
+initCoachChat();
 init();

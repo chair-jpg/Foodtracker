@@ -1,17 +1,21 @@
 from __future__ import annotations
 
 import base64
+from datetime import date, timedelta
 import json
 import logging
 from typing import Any
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.categories import infer_food_category, normalize_category
 from app.config import settings
 from app.gemini_helper import generate_json_with_fallback
-from app.models import AppState, Food, MealTemplate
+from app.models import AppState, Food, FoodLog, GoalSettings, MealTemplate, WaterLog, WeightLog
 from app.schemas import (
+    CoachAction,
+    CoachChatResponse,
     FoodCreate,
     ParsedFoodItem,
     ParsedMealIngredient,
@@ -607,3 +611,257 @@ Return ONLY valid JSON:
         reply=reply,
         model_used=model_used,
     )
+
+
+VALID_COACH_ACTION_TYPES = {
+    "rename_food",
+    "update_food",
+    "update_log_grams",
+    "delete_log",
+    "log_food",
+    "update_goals",
+}
+
+
+def _build_coach_context(db: Session, active_date: str) -> str:
+    goals = db.get(GoalSettings, 1)
+    if goals:
+        goals_block = (
+            f"GOALS: {goals.kcal_target:g} kcal | P {goals.protein_g_target:g}g | "
+            f"C {goals.carbs_g_target:g}g | F {goals.fat_g_target:g}g | "
+            f"Fiber {goals.fiber_g_target:g}g | Sugar <={goals.sugar_g_target:g}g | "
+            f"Sodium <={goals.sodium_mg_target:g}mg | Water {goals.water_ml_target}ml"
+        )
+    else:
+        goals_block = "GOALS: (default)"
+
+    # Active day logs, totals, water, weight
+    day_logs = (
+        db.query(FoodLog)
+        .filter(FoodLog.log_date == active_date)
+        .order_by(FoodLog.created_at.desc(), FoodLog.id.desc())
+        .all()
+    )
+    tot = {
+        "kcal": round(sum(x.kcal for x in day_logs), 1),
+        "p": round(sum(x.protein_g for x in day_logs), 1),
+        "c": round(sum(x.carbs_g for x in day_logs), 1),
+        "f": round(sum(x.fat_g for x in day_logs), 1),
+        "fib": round(sum(x.fiber_g for x in day_logs), 1),
+        "sug": round(sum(x.sugar_g for x in day_logs), 1),
+        "sod": round(sum(x.sodium_mg for x in day_logs), 0),
+    }
+    water_ml = int(
+        db.query(func.coalesce(func.sum(WaterLog.amount_ml), 0))
+        .filter(WaterLog.log_date == active_date)
+        .scalar()
+        or 0
+    )
+    w_row = db.query(WeightLog).filter(WeightLog.log_date == active_date).first()
+    w_str = f"{w_row.weight_kg:.2f}kg" if w_row else "not logged"
+
+    rem_str = ""
+    if goals:
+        rem_str = (
+            f" | REMAINING: {round(goals.kcal_target - tot['kcal'])} kcal, "
+            f"{round(goals.protein_g_target - tot['p'], 1)}g P, "
+            f"{round(goals.carbs_g_target - tot['c'], 1)}g C, "
+            f"{round(goals.fat_g_target - tot['f'], 1)}g F, "
+            f"{round(goals.fiber_g_target - tot['fib'], 1)}g Fiber, "
+            f"{max(0, goals.water_ml_target - water_ml)}ml Water"
+        )
+
+    day_lines = [
+        f"ACTIVE DAY ({active_date}): {tot['kcal']:g} kcal | P {tot['p']:g}g | C {tot['c']:g}g | F {tot['f']:g}g | "
+        f"Fiber {tot['fib']:g}g | Sugar {tot['sug']:g}g | Na {tot['sod']:g}mg | Water {water_ml}ml | Weight {w_str}{rem_str}"
+    ]
+    if day_logs:
+        day_lines.append("TODAY'S LOGS (log_id | food_id | name | grams | kcal | P):")
+        for x in day_logs[:40]:
+            fid_str = str(x.food_id) if x.food_id else "null"
+            note_part = f" [{x.notes}]" if x.notes else ""
+            day_lines.append(
+                f"  log_id={x.id} | food_id={fid_str} | {x.food_name} | {x.grams:g}g | {x.kcal:.0f}kcal | {x.protein_g:.1f}g P{note_part}"
+            )
+    else:
+        day_lines.append("TODAY'S LOGS: (none yet)")
+
+    # Last 30 days summary
+    try:
+        end_d = date.fromisoformat(active_date)
+    except ValueError:
+        end_d = date.today()
+    start_str = (end_d - timedelta(days=29)).isoformat()
+    end_str = end_d.isoformat()
+
+    day_aggs = (
+        db.query(
+            FoodLog.log_date,
+            func.sum(FoodLog.kcal).label("kcal"),
+            func.sum(FoodLog.protein_g).label("p"),
+            func.sum(FoodLog.carbs_g).label("c"),
+            func.sum(FoodLog.fat_g).label("f"),
+            func.sum(FoodLog.fiber_g).label("fib"),
+            func.sum(FoodLog.sugar_g).label("sug"),
+            func.sum(FoodLog.sodium_mg).label("sod"),
+        )
+        .filter(FoodLog.log_date >= start_str, FoodLog.log_date <= end_str)
+        .group_by(FoodLog.log_date)
+        .all()
+    )
+    # Exclude partial/empty days (< 400 kcal) when computing averages if we have fuller days
+    full_days = [r for r in day_aggs if (r.kcal or 0) >= 400] or list(day_aggs)
+    if full_days:
+        n = len(full_days)
+        avg_k = sum(float(r.kcal or 0) for r in full_days) / n
+        avg_p = sum(float(r.p or 0) for r in full_days) / n
+        avg_c = sum(float(r.c or 0) for r in full_days) / n
+        avg_f = sum(float(r.f or 0) for r in full_days) / n
+        avg_fib = sum(float(r.fib or 0) for r in full_days) / n
+        avg_sug = sum(float(r.sug or 0) for r in full_days) / n
+        avg_sod = sum(float(r.sod or 0) for r in full_days) / n
+        p_hit = sum(1 for r in full_days if goals and float(r.p or 0) >= goals.protein_g_target * 0.95)
+        fib_hit = sum(1 for r in full_days if goals and float(r.fib or 0) >= goals.fiber_g_target * 0.9)
+        sug_over = sum(1 for r in full_days if goals and float(r.sug or 0) > goals.sugar_g_target)
+        month_block = (
+            f"LAST 30 DAYS ({n} logged days, {start_str}..{end_str}): "
+            f"avg {avg_k:.0f} kcal | P {avg_p:.1f}g (hit goal {p_hit}/{n}d) | "
+            f"C {avg_c:.1f}g | F {avg_f:.1f}g | Fiber {avg_fib:.1f}g (hit {fib_hit}/{n}d) | "
+            f"Sugar {avg_sug:.1f}g (over limit {sug_over}/{n}d) | Na {avg_sod:.0f}mg"
+        )
+    else:
+        month_block = f"LAST 30 DAYS ({start_str}..{end_str}): no logged days yet."
+
+    w_rows = (
+        db.query(WeightLog)
+        .filter(WeightLog.log_date >= start_str, WeightLog.log_date <= end_str)
+        .order_by(WeightLog.log_date.asc())
+        .all()
+    )
+    if len(w_rows) >= 2:
+        delta = w_rows[-1].weight_kg - w_rows[0].weight_kg
+        month_block += f"\nWEIGHT TREND (30d): {w_rows[0].weight_kg:.2f}kg ({w_rows[0].log_date}) -> {w_rows[-1].weight_kg:.2f}kg ({w_rows[-1].log_date}), delta {delta:+.2f}kg"
+    elif len(w_rows) == 1:
+        month_block += f"\nWEIGHT (30d): {w_rows[0].weight_kg:.2f}kg ({w_rows[0].log_date})"
+
+    top_foods = (
+        db.query(FoodLog.food_name, func.count(FoodLog.id).label("cnt"))
+        .filter(FoodLog.log_date >= start_str, FoodLog.log_date <= end_str)
+        .group_by(FoodLog.food_name)
+        .order_by(func.count(FoodLog.id).desc())
+        .limit(15)
+        .all()
+    )
+    if top_foods:
+        month_block += "\nMOST EATEN (30d): " + ", ".join(f"{r.food_name} ({r.cnt}x)" for r in top_foods)
+
+    # Compact Food Library & Meals
+    foods = (
+        db.query(Food)
+        .order_by(Food.is_favorite.desc(), Food.use_count.desc(), Food.name.asc())
+        .limit(180)
+        .all()
+    )
+    lib_lines = []
+    for f in foods:
+        b = f" ({f.brand})" if f.brand else ""
+        lib_lines.append(
+            f"  id={f.id}: {f.name}{b} [{f.kcal_per_100g:.0f}kcal, {f.protein_per_100g:g}g P, {f.fiber_per_100g:g}g Fib /100g; def {f.default_serving_g:g}g]"
+        )
+
+    templates = db.query(MealTemplate).order_by(MealTemplate.name.asc()).limit(40).all()
+    meal_lines = []
+    for t in templates:
+        tk = sum((it.food.kcal_per_100g * it.grams / 100.0) for it in t.items if it.food)
+        tp = sum((it.food.protein_per_100g * it.grams / 100.0) for it in t.items if it.food)
+        meal_lines.append(f"  '{t.name}': {tk:.0f} kcal, {tp:.0f}g P")
+
+    parts = [
+        goals_block,
+        "\n".join(day_lines),
+        month_block,
+        "FOOD LIBRARY:\n" + ("\n".join(lib_lines) if lib_lines else "  (empty)"),
+    ]
+    if meal_lines:
+        parts.append("SAVED MEALS:\n" + "\n".join(meal_lines))
+    return "\n\n".join(parts)
+
+
+def coach_chat(
+    db: Session,
+    messages: list[dict[str, str]],
+    active_date: str,
+) -> CoachChatResponse:
+    api_key = settings.GEMINI_API_KEY
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is not configured. Add it to your .env file.")
+
+    context_block = _build_coach_context(db, active_date)
+    history_lines = []
+    for m in messages[-14:]:
+        role = "USER" if m.get("role") == "user" else "ASSISTANT"
+        history_lines.append(f"{role}: {str(m.get('content') or '').strip()}")
+    convo_block = "\n".join(history_lines)
+
+    prompt = f"""You are FoodTracker's personal, practical nutrition coach and assistant.
+Answer in the SAME language as the user's latest message (German/Austrian German or English).
+Keep answers concise, clear, scannable (short paragraphs or bullet points with concrete numbers), and encouraging.
+
+GUIDELINES:
+- When asked what to eat today, look at REMAINING kcal/protein/fiber/macros on ACTIVE DAY and suggest concrete, realistic ideas — prioritizing items from the user's FOOD LIBRARY and SAVED MEALS, plus simple balanced whole-food additions if helpful (e.g. veggies, berries, legumes, fiber).
+- When asked for 30-day / balance feedback, analyze the LAST 30 DAYS averages, goal hit rates, sugar/sodium/fiber patterns, weight trend, and top foods, and give 2-4 specific, actionable takeaways.
+- When the user asks to EDIT, FIX, RENAME, DELETE, LOG something, or CHANGE GOALS, include one or more structured items in `actions` using the EXACT `food_id` or `log_id` from context!
+  In `reply`, briefly state what you prepared and tell them they can tap Confirm below. NEVER claim an edit is already saved before they confirm.
+- For pure advice/questions where no database change was requested, return `"actions": []`.
+
+SUPPORTED ACTIONS (use exact keys):
+1. `rename_food`: `{{"food_id": <int>, "new_name": "<str>", "new_brand": "<optional str>", "update_logs": true}}`
+2. `update_food`: `{{"food_id": <int>, "name": "<opt>", "brand": "<opt>", "kcal_per_100g": <opt float>, "protein_per_100g": <opt float>, "carbs_per_100g": <opt float>, "fat_per_100g": <opt float>, "fiber_per_100g": <opt float>, "sugar_per_100g": <opt float>, "sodium_mg_per_100g": <opt float>, "default_serving_g": <opt float>}}`
+3. `update_log_grams`: `{{"log_id": <int>, "grams": <float>}}`
+4. `delete_log`: `{{"log_id": <int>}}`
+5. `log_food`: `{{"food_id": <int>, "grams": <float>, "log_date": "{active_date}"}}`
+6. `update_goals`: `{{"kcal_target": <opt>, "protein_g_target": <opt>, "carbs_g_target": <opt>, "fat_g_target": <opt>, "fiber_g_target": <opt>, "sugar_g_target": <opt>, "sodium_mg_target": <opt>, "water_ml_target": <opt>}}`
+
+USER DATA CONTEXT:
+{context_block}
+
+CONVERSATION:
+{convo_block}
+
+Return ONLY valid JSON:
+{{
+  "reply": "your helpful response (plain text with simple line breaks / '- ' bullets, no heavy markdown tables)",
+  "actions": [
+    {{
+      "type": "rename_food",
+      "summary": "Short human-readable description of the change in the user's language",
+      "params": {{}}
+    }}
+  ]
+}}"""
+
+    cached = _get_cached_model(db)
+    data, model_used = generate_json_with_fallback(
+        api_key=api_key,
+        prompt=prompt,
+        preferred_model=cached or None,
+        max_output_tokens=1600,
+    )
+    if model_used and model_used != cached:
+        _set_cached_model(db, model_used)
+
+    reply = str(data.get("reply") or "").strip() or "Ich habe leider keine Antwort erzeugen können."
+    raw_actions = data.get("actions") or []
+    actions: list[CoachAction] = []
+    if isinstance(raw_actions, list):
+        for a in raw_actions[:6]:
+            if not isinstance(a, dict):
+                continue
+            atype = str(a.get("type") or "").strip()
+            if atype not in VALID_COACH_ACTION_TYPES:
+                continue
+            summary = str(a.get("summary") or atype).strip()[:300]
+            params = a.get("params") if isinstance(a.get("params"), dict) else {}
+            actions.append(CoachAction(type=atype, summary=summary, params=params))
+
+    return CoachChatResponse(reply=reply, actions=actions, model_used=model_used)

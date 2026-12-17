@@ -274,3 +274,47 @@ class ParseLibraryResponse(BaseModel):
 
 class LoginRequest(BaseModel):
     password: str
+
+
+# ---------- Nutrition Coach Chat ----------
+CoachActionType = Literal[
+    "rename_food",
+    "update_food",
+    "update_log_grams",
+    "delete_log",
+    "log_food",
+    "update_goals",
+]
+
+
+class CoachMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=4000)
+
+
+class CoachAction(BaseModel):
+    type: CoachActionType
+    summary: str = Field(..., min_length=1, max_length=300)
+    params: dict = Field(default_factory=dict)
+
+
+class CoachChatRequest(BaseModel):
+    messages: list[CoachMessage] = Field(..., min_length=1, max_length=20)
+    active_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class CoachChatResponse(BaseModel):
+    reply: str
+    actions: list[CoachAction] = []
+    model_used: str = ""
+
+
+class CoachApplyRequest(BaseModel):
+    action: CoachAction
+    active_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class CoachApplyResponse(BaseModel):
+    ok: bool = True
+    message: str
+    refresh: list[str] = []

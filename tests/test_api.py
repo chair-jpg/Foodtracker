@@ -393,3 +393,83 @@ def test_parse_food_and_library_accept_image_payload(client: TestClient):
         assert res_lib.json()["kind"] == "food"
         assert res_lib.json()["food"]["brand"] == "Spar"
 
+
+def test_coach_chat_and_apply_actions(client: TestClient):
+    # Create a food and log it on 2026-12-17
+    f_res = client.post(
+        "/api/foods",
+        json={
+            "name": "S-Budget Cashew",
+            "brand": "S-Budget",
+            "kcal_per_100g": 500,
+            "protein_per_100g": 15,
+            "carbs_per_100g": 30,
+            "fat_per_100g": 35,
+        },
+    )
+    assert f_res.status_code == 201
+    fid = f_res.json()["id"]
+
+    l_res = client.post(
+        "/api/logs",
+        json={"log_date": "2026-12-17", "meal_type": "snack", "food_id": fid, "grams": 30},
+    )
+    assert l_res.status_code == 201
+    lid = l_res.json()["id"]
+
+    fake_coach = {
+        "reply": "Ich kann 'S-Budget Cashew' zu 'Cashew Mix' umbenennen. Bitte unten bestätigen.",
+        "actions": [
+            {
+                "type": "rename_food",
+                "summary": "S-Budget Cashew → Cashew Mix umbenennen",
+                "params": {"food_id": fid, "new_name": "Cashew Mix", "update_logs": True},
+            }
+        ],
+    }
+    with patch("app.gemini_service.settings.GEMINI_API_KEY", "test-key"), patch(
+        "app.gemini_service.generate_json_with_fallback",
+        return_value=(fake_coach, "gemini-3.1-flash-lite"),
+    ):
+        chat_res = client.post(
+            "/api/coach/chat",
+            json={
+                "messages": [{"role": "user", "content": "Bessere S-Budget Cashew zu Cashew Mix aus"}],
+                "active_date": "2026-12-17",
+            },
+        )
+        assert chat_res.status_code == 200
+        body = chat_res.json()
+        assert len(body["actions"]) == 1
+        assert body["actions"][0]["type"] == "rename_food"
+
+    # Apply rename_food -> updates both Food and FoodLog
+    apply_res = client.post(
+        "/api/coach/apply",
+        json={"action": body["actions"][0], "active_date": "2026-12-17"},
+    )
+    assert apply_res.status_code == 200
+    assert "Cashew Mix" in apply_res.json()["message"]
+
+    day = client.get("/api/day/2026-12-17").json()
+    assert any(lg["id"] == lid and lg["food_name"] == "Cashew Mix" for lg in day["logs"])
+
+    # Apply update_log_grams -> rescales kcal from 150 (30g) to 250 (50g)
+    grams_res = client.post(
+        "/api/coach/apply",
+        json={
+            "action": {
+                "type": "update_log_grams",
+                "summary": "Cashew Mix auf 50g ändern",
+                "params": {"log_id": lid, "grams": 50},
+            },
+            "active_date": "2026-12-17",
+        },
+    )
+    assert grams_res.status_code == 200
+    day2 = client.get("/api/day/2026-12-17").json()
+    updated = next(lg for lg in day2["logs"] if lg["id"] == lid)
+    assert updated["grams"] == 50
+    assert updated["kcal"] == 250.0
+
+

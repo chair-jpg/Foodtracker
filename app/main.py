@@ -19,6 +19,7 @@ from app.config import BASE_DIR, settings
 from app.database import Base, SessionLocal, engine, get_db
 from app.gemini_service import (
     autofill_food_nutrition,
+    coach_chat,
     parse_food_input,
     parse_library_input,
     transcribe_audio_input,
@@ -26,6 +27,10 @@ from app.gemini_service import (
 from app.models import Food, FoodLog, GoalSettings, MealTemplate, MealTemplateItem, WaterLog, WeightLog
 from app.schemas import (
     AutofillFoodRequest,
+    CoachApplyRequest,
+    CoachApplyResponse,
+    CoachChatRequest,
+    CoachChatResponse,
     FoodCreate,
     FoodLogBatchCreate,
     FoodLogCreate,
@@ -899,6 +904,217 @@ def api_parse_library(payload: ParseLibraryRequest, db: Session = Depends(get_db
     except Exception as exc:
         LOG.exception("Gemini library parse failed")
         raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.post("/api/coach/chat", response_model=CoachChatResponse)
+def api_coach_chat(payload: CoachChatRequest, db: Session = Depends(get_db)):
+    try:
+        msgs = [{"role": m.role, "content": m.content} for m in payload.messages]
+        return coach_chat(db, msgs, active_date=payload.active_date)
+    except Exception as exc:
+        LOG.exception("Coach chat failed")
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.post("/api/coach/apply", response_model=CoachApplyResponse)
+def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
+    action = payload.action
+    p = action.params or {}
+    atype = action.type
+
+    if atype == "rename_food":
+        fid = p.get("food_id")
+        new_name = str(p.get("new_name") or "").strip()[:160]
+        if not fid or not new_name:
+            raise HTTPException(status_code=400, detail="Missing food_id or new_name")
+        food = db.get(Food, int(fid))
+        if not food:
+            raise HTTPException(status_code=404, detail="Food not found")
+        old_name = food.name
+        food.name = new_name
+        if "new_brand" in p and p.get("new_brand") is not None:
+            food.brand = str(p.get("new_brand")).strip()[:120]
+        updated_logs = 0
+        if p.get("update_logs", True):
+            logs = (
+                db.query(FoodLog)
+                .filter((FoodLog.food_id == food.id) | (func.lower(FoodLog.food_name) == old_name.lower()))
+                .all()
+            )
+            for lg in logs:
+                lg.food_name = new_name
+                if lg.food_id is None:
+                    lg.food_id = food.id
+                updated_logs += 1
+        db.commit()
+        extra = f" (+ {updated_logs} Log-Einträge)" if updated_logs else ""
+        return CoachApplyResponse(
+            message=f"'{old_name}' → '{new_name}' aktualisiert{extra}",
+            refresh=["day", "foods", "meals"],
+        )
+
+    if atype == "update_food":
+        fid = p.get("food_id")
+        if not fid:
+            raise HTTPException(status_code=400, detail="Missing food_id")
+        food = db.get(Food, int(fid))
+        if not food:
+            raise HTTPException(status_code=404, detail="Food not found")
+        str_fields = {"name": 160, "brand": 120, "aliases": 250, "default_serving_label": 80}
+        num_fields = {
+            "default_serving_g",
+            "kcal_per_100g",
+            "protein_per_100g",
+            "carbs_per_100g",
+            "fat_per_100g",
+            "fiber_per_100g",
+            "sugar_per_100g",
+            "sodium_mg_per_100g",
+        }
+        old_name = food.name
+        for k, maxlen in str_fields.items():
+            if k in p and p[k] is not None:
+                val = str(p[k]).strip()[:maxlen]
+                if k == "name" and not val:
+                    continue
+                setattr(food, k, val)
+        for k in num_fields:
+            if k in p and p[k] is not None:
+                val = max(0.0, float(p[k]))
+                if k == "default_serving_g":
+                    val = max(1.0, val)
+                setattr(food, k, round(val, 2))
+        if "category" in p and p["category"]:
+            cat = normalize_category(str(p["category"]))
+            if cat:
+                food.category = cat
+        if food.name != old_name:
+            for lg in db.query(FoodLog).filter(FoodLog.food_id == food.id).all():
+                lg.food_name = food.name
+        db.commit()
+        return CoachApplyResponse(
+            message=f"'{food.name}' aktualisiert",
+            refresh=["day", "foods", "meals"],
+        )
+
+    if atype == "update_log_grams":
+        lid = p.get("log_id")
+        grams = p.get("grams")
+        if not lid or grams is None or float(grams) <= 0:
+            raise HTTPException(status_code=400, detail="Missing log_id or valid grams")
+        log = db.get(FoodLog, int(lid))
+        if not log:
+            raise HTTPException(status_code=404, detail="Log entry not found")
+        new_g = round(float(grams), 1)
+        food = db.get(Food, log.food_id) if log.food_id else None
+        if food:
+            f = new_g / 100.0
+            log.grams = new_g
+            log.kcal = round(food.kcal_per_100g * f, 1)
+            log.protein_g = round(food.protein_per_100g * f, 1)
+            log.carbs_g = round(food.carbs_per_100g * f, 1)
+            log.fat_g = round(food.fat_per_100g * f, 1)
+            log.fiber_g = round(food.fiber_per_100g * f, 1)
+            log.sugar_g = round(food.sugar_per_100g * f, 1)
+            log.sodium_mg = round(food.sodium_mg_per_100g * f, 1)
+        elif log.grams and log.grams > 0:
+            ratio = new_g / log.grams
+            log.grams = new_g
+            log.kcal = round(log.kcal * ratio, 1)
+            log.protein_g = round(log.protein_g * ratio, 1)
+            log.carbs_g = round(log.carbs_g * ratio, 1)
+            log.fat_g = round(log.fat_g * ratio, 1)
+            log.fiber_g = round(log.fiber_g * ratio, 1)
+            log.sugar_g = round(log.sugar_g * ratio, 1)
+            log.sodium_mg = round(log.sodium_mg * ratio, 1)
+        else:
+            log.grams = new_g
+        db.commit()
+        return CoachApplyResponse(
+            message=f"{log.food_name} auf {new_g:g} g geändert ({log.kcal:.0f} kcal)",
+            refresh=["day", "trends"],
+        )
+
+    if atype == "delete_log":
+        lid = p.get("log_id")
+        if not lid:
+            raise HTTPException(status_code=400, detail="Missing log_id")
+        log = db.get(FoodLog, int(lid))
+        if not log:
+            raise HTTPException(status_code=404, detail="Log entry not found")
+        fname = log.food_name
+        db.delete(log)
+        db.commit()
+        return CoachApplyResponse(
+            message=f"'{fname}' gelöscht",
+            refresh=["day", "trends"],
+        )
+
+    if atype == "log_food":
+        fid = p.get("food_id")
+        grams = p.get("grams")
+        log_date = str(p.get("log_date") or payload.active_date).strip()
+        if not fid or grams is None or float(grams) <= 0:
+            raise HTTPException(status_code=400, detail="Missing food_id or valid grams")
+        food = db.get(Food, int(fid))
+        if not food:
+            raise HTTPException(status_code=404, detail="Food not found")
+        g = round(float(grams), 1)
+        f = g / 100.0
+        entry = FoodLog(
+            log_date=log_date,
+            meal_type="snack",
+            food_id=food.id,
+            food_name=food.name,
+            grams=g,
+            kcal=round(food.kcal_per_100g * f, 1),
+            protein_g=round(food.protein_per_100g * f, 1),
+            carbs_g=round(food.carbs_per_100g * f, 1),
+            fat_g=round(food.fat_per_100g * f, 1),
+            fiber_g=round(food.fiber_per_100g * f, 1),
+            sugar_g=round(food.sugar_per_100g * f, 1),
+            sodium_mg=round(food.sodium_mg_per_100g * f, 1),
+            source="coach",
+            notes="",
+        )
+        food.use_count = (food.use_count or 0) + 1
+        db.add(entry)
+        db.commit()
+        return CoachApplyResponse(
+            message=f"{food.name} ({g:g} g · {entry.kcal:.0f} kcal) geloggt",
+            refresh=["day", "trends"],
+        )
+
+    if atype == "update_goals":
+        goals = db.get(GoalSettings, 1)
+        if not goals:
+            raise HTTPException(status_code=404, detail="Goals not initialized")
+        allowed = {
+            "kcal_target",
+            "protein_g_target",
+            "carbs_g_target",
+            "fat_g_target",
+            "fiber_g_target",
+            "sugar_g_target",
+            "sodium_mg_target",
+            "water_ml_target",
+        }
+        changed = []
+        for k in allowed:
+            if k in p and p[k] is not None:
+                val = int(round(float(p[k]))) if k == "water_ml_target" else round(float(p[k]), 1)
+                if val > 0:
+                    setattr(goals, k, val)
+                    changed.append(k)
+        if not changed:
+            raise HTTPException(status_code=400, detail="No valid goal fields provided")
+        db.commit()
+        return CoachApplyResponse(
+            message="Ziele aktualisiert",
+            refresh=["day", "goals", "trends"],
+        )
+
+    raise HTTPException(status_code=400, detail=f"Unsupported action type: {atype}")
 
 
 # ---------- Static Frontend (PWA) ----------

@@ -3812,7 +3812,7 @@ function setCoachInputStatus(mode, labelText = "Transcribing") {
 
 function stopCoachTyping() {
   if (_coachTypeTimer) {
-    clearInterval(_coachTypeTimer);
+    cancelAnimationFrame(_coachTypeTimer);
     _coachTypeTimer = null;
   }
 }
@@ -3913,7 +3913,7 @@ function renderCoachMessages(typingIdx = -1) {
         .join("");
 
       const isTyping = mIdx === typingIdx;
-      const bubbleContent = isTyping ? `<span id="coach-typing-target"></span><span class="coach-cursor"></span>` : formatCoachText(m.content);
+      const bubbleContent = isTyping ? `<span id="coach-typing-target"></span>` : formatCoachText(m.content);
       return `
         <div class="flex flex-col items-start space-y-1.5">
           <div class="coach-bubble-ai px-3.5 py-2.5 max-w-[92%] break-words">${bubbleContent}</div>
@@ -3958,6 +3958,24 @@ window.sendCoachQuickPrompt = function (text) {
   sendCoachMessage();
 };
 
+function tokenizeCoachHtml(text) {
+  // Parse **bold** and line breaks into lightweight flow tokens so nothing flickers
+  const tokens = [];
+  const lines = String(text || "").split("\n");
+  lines.forEach((line, lIdx) => {
+    if (lIdx > 0) tokens.push({ br: true });
+    const boldParts = line.split(/(\*\*[^*]+\*\*)/g);
+    boldParts.forEach((part) => {
+      if (!part) return;
+      const isBold = part.startsWith("**") && part.endsWith("**") && part.length > 4;
+      const inner = isBold ? part.slice(2, -2) : part;
+      const words = inner.match(/\S+\s*/g) || [inner];
+      words.forEach((w) => tokens.push({ text: w, bold: isBold }));
+    });
+  });
+  return tokens;
+}
+
 function streamCoachMessage(mIdx) {
   stopCoachTyping();
   const msg = coachMessages[mIdx];
@@ -3965,8 +3983,8 @@ function streamCoachMessage(mIdx) {
     renderCoachMessages();
     return;
   }
-  const fullText = msg.content || "";
-  if (fullText.length <= 12) {
+  const tokens = tokenizeCoachHtml(msg.content || "");
+  if (tokens.length <= 3) {
     renderCoachMessages();
     return;
   }
@@ -3977,24 +3995,49 @@ function streamCoachMessage(mIdx) {
     renderCoachMessages();
     return;
   }
-  // Fast, crisp reveal (~0.4s - 1.1s total regardless of length)
-  const totalSteps = Math.min(72, Math.max(18, Math.ceil(fullText.length / 7)));
-  const charsPerTick = Math.max(2, Math.ceil(fullText.length / totalSteps));
-  let pos = 0;
-  _coachTypeTimer = setInterval(() => {
-    pos = Math.min(fullText.length, pos + charsPerTick);
-    // Snap cleanly to next space when close so words don't jitter mid-character
-    if (pos < fullText.length) {
-      const nextSpace = fullText.indexOf(" ", pos);
-      if (nextSpace !== -1 && nextSpace - pos <= 5) pos = nextSpace;
+
+  // Smooth 60fps liquid word fade-in (~0.55s to 1.4s total, faster for longer replies)
+  const totalDurationMs = Math.min(1400, Math.max(520, tokens.length * 16));
+  const startTime = performance.now();
+  let shown = 0;
+
+  const tick = (now) => {
+    const elapsed = now - startTime;
+    const progress = Math.min(1, elapsed / totalDurationMs);
+    // Gentle ease-out curve for natural flow
+    const eased = 1 - Math.pow(1 - progress, 1.35);
+    const desired = Math.min(tokens.length, Math.max(1, Math.ceil(eased * tokens.length)));
+
+    if (desired > shown) {
+      const frag = document.createDocumentFragment();
+      for (let i = shown; i < desired; i++) {
+        const tk = tokens[i];
+        if (tk.br) {
+          frag.appendChild(document.createElement("br"));
+        } else {
+          const span = document.createElement(tk.bold ? "strong" : "span");
+          span.className = "coach-word-in";
+          span.textContent = tk.text;
+          frag.appendChild(span);
+        }
+      }
+      target.appendChild(frag);
+      shown = desired;
+      if (scroller) scroller.scrollTop = scroller.scrollHeight;
     }
-    target.innerHTML = formatCoachText(fullText.slice(0, pos));
-    if (scroller) scroller.scrollTop = scroller.scrollHeight;
-    if (pos >= fullText.length) {
-      stopCoachTyping();
-      renderCoachMessages();
+
+    if (shown < tokens.length) {
+      _coachTypeTimer = requestAnimationFrame(tick);
+    } else {
+      _coachTypeTimer = null;
+      // Wait briefly for the final word's fade-in to finish before showing action cards
+      if (msg.actions && msg.actions.length) {
+        setTimeout(() => renderCoachMessages(), 220);
+      }
     }
-  }, 16);
+  };
+
+  _coachTypeTimer = requestAnimationFrame(tick);
 }
 
 async function sendCoachMessage() {

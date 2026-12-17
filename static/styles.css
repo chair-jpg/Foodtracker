@@ -1393,20 +1393,20 @@ html[data-theme="dark"] .coach-status-overlay {
   border-color: rgba(56, 189, 248, 0.35);
 }
 
-.coach-cursor {
-  display: inline-block;
-  width: 2px;
-  height: 0.95em;
-  margin-left: 2px;
-  vertical-align: -0.1em;
-  border-radius: 999px;
-  background: #3b82f6;
-  animation: coach-blink 0.65s ease-in-out infinite;
+.coach-word-in {
+  display: inline;
+  animation: coach-word-flow 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes coach-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.15; }
+@keyframes coach-word-flow {
+  0% {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+  }
 }
 
 

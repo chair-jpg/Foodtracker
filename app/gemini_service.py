@@ -614,6 +614,8 @@ Return ONLY valid JSON:
 
 
 VALID_COACH_ACTION_TYPES = {
+    "create_food",
+    "add_food",
     "rename_food",
     "update_food",
     "update_log_grams",
@@ -810,17 +812,18 @@ Keep answers concise, clear, scannable (short paragraphs or bullet points with c
 GUIDELINES:
 - When asked what to eat today, look at REMAINING kcal/protein/fiber/macros on ACTIVE DAY and suggest concrete, realistic ideas — prioritizing items from the user's FOOD LIBRARY and SAVED MEALS, plus simple balanced whole-food additions if helpful (e.g. veggies, berries, legumes, fiber).
 - When asked for 30-day / balance feedback, analyze the LAST 30 DAYS averages, goal hit rates, sugar/sodium/fiber patterns, weight trend, and top foods, and give 2-4 specific, actionable takeaways.
-- When the user asks to EDIT, FIX, RENAME, DELETE, LOG something, or CHANGE GOALS, include one or more structured items in `actions` using the EXACT `food_id` or `log_id` from context!
-  In `reply`, briefly state what you prepared and tell them they can tap Confirm below. NEVER claim an edit is already saved before they confirm.
+- When the user asks to ADD, SAVE, EDIT, FIX, RENAME, DELETE, LOG something, or CHANGE GOALS, include one or more structured items in `actions` using the EXACT `food_id` or `log_id` from context (or `create_food` when adding a new food not yet in `FOOD LIBRARY`)!
+  In `reply`, briefly state what you prepared and tell them they can tap Confirm below. NEVER claim an edit or new food is already saved before they confirm.
 - For pure advice/questions where no database change was requested, return `"actions": []`.
 
 SUPPORTED ACTIONS (use exact keys):
-1. `rename_food`: `{{"food_id": <int>, "new_name": "<str>", "new_brand": "<optional str>", "update_logs": true}}`
-2. `update_food`: `{{"food_id": <int>, "name": "<opt>", "brand": "<opt>", "kcal_per_100g": <opt float>, "protein_per_100g": <opt float>, "carbs_per_100g": <opt float>, "fat_per_100g": <opt float>, "fiber_per_100g": <opt float>, "sugar_per_100g": <opt float>, "sodium_mg_per_100g": <opt float>, "default_serving_g": <opt float>}}`
-3. `update_log_grams`: `{{"log_id": <int>, "grams": <float>}}`
-4. `delete_log`: `{{"log_id": <int>}}`
-5. `log_food`: `{{"food_id": <int>, "grams": <float>, "log_date": "{active_date}"}}`
-6. `update_goals`: `{{"kcal_target": <opt>, "protein_g_target": <opt>, "carbs_g_target": <opt>, "fat_g_target": <opt>, "fiber_g_target": <opt>, "sugar_g_target": <opt>, "sodium_mg_target": <opt>, "water_ml_target": <opt>}}`
+1. `create_food`: `{{"name": "<str>", "brand": "<opt str>", "aliases": "<opt str>", "category": "<opt: protein|grains|produce|dairy|pantry|meals|other>", "default_serving_g": <opt float, default 100>, "default_serving_label": "<opt str>", "kcal_per_100g": <float>, "protein_per_100g": <float>, "carbs_per_100g": <float>, "fat_per_100g": <float>, "fiber_per_100g": <opt float>, "sugar_per_100g": <opt float>, "sodium_mg_per_100g": <opt float>, "also_log_grams": <opt float if user also ate it today>, "meal_type": "<opt breakfast|lunch|dinner|snack>"}}`
+2. `rename_food`: `{{"food_id": <int>, "new_name": "<str>", "new_brand": "<optional str>", "update_logs": true}}`
+3. `update_food`: `{{"food_id": <int>, "name": "<opt>", "brand": "<opt>", "aliases": "<opt>", "category": "<opt>", "kcal_per_100g": <opt float>, "protein_per_100g": <opt float>, "carbs_per_100g": <opt float>, "fat_per_100g": <opt float>, "fiber_per_100g": <opt float>, "sugar_per_100g": <opt float>, "sodium_mg_per_100g": <opt float>, "default_serving_g": <opt float>, "default_serving_label": "<opt>", "update_logs": true}}`
+4. `update_log_grams`: `{{"log_id": <int>, "grams": <float>}}`
+5. `delete_log`: `{{"log_id": <int>}}`
+6. `log_food`: `{{"food_id": <int>, "grams": <float>, "log_date": "{active_date}", "meal_type": "<opt breakfast|lunch|dinner|snack>"}}`
+7. `update_goals`: `{{"kcal_target": <opt>, "protein_g_target": <opt>, "carbs_g_target": <opt>, "fat_g_target": <opt>, "fiber_g_target": <opt>, "sugar_g_target": <opt>, "sodium_mg_target": <opt>, "water_ml_target": <opt>}}`
 
 USER DATA CONTEXT:
 {context_block}
@@ -845,21 +848,29 @@ Return ONLY valid JSON:
         prompt,
         api_key=api_key,
         preferred_cached=cached,
-        max_output_tokens=1600,
+        thinking_level="minimal",
+        max_output_tokens=2400,
     )
     if model_used and model_used != cached:
         _set_cached_model(db, model_used)
+
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        data = data[0]
+    if not isinstance(data, dict):
+        raise RuntimeError(f"Unexpected Gemini response format: {type(data).__name__}")
 
     reply = str(data.get("reply") or "").strip() or "Sorry, I couldn't generate a response."
     raw_actions = data.get("actions") or []
     actions: list[CoachAction] = []
     if isinstance(raw_actions, list):
-        for a in raw_actions[:6]:
+        for a in raw_actions[:8]:
             if not isinstance(a, dict):
                 continue
             atype = str(a.get("type") or "").strip()
             if atype not in VALID_COACH_ACTION_TYPES:
                 continue
+            if atype == "add_food":
+                atype = "create_food"
             summary = str(a.get("summary") or atype).strip()[:300]
             params = a.get("params") if isinstance(a.get("params"), dict) else {}
             actions.append(CoachAction(type=atype, summary=summary, params=params))

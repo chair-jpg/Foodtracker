@@ -474,3 +474,76 @@ def test_coach_chat_and_apply_actions(client: TestClient):
     assert updated["kcal"] == 250.0
 
 
+def test_coach_create_food_and_update_food_with_string_numbers(client: TestClient):
+    # Create a new food via coach action and also log 200g of it
+    res = client.post(
+        "/api/coach/apply",
+        json={
+            "action": {
+                "type": "create_food",
+                "summary": "Hüttenkäse 0.8% hinzufügen & 200g loggen",
+                "params": {
+                    "name": "Hüttenkäse 0.8%",
+                    "kcal_per_100g": "82 kcal",
+                    "protein_per_100g": "13.0g",
+                    "carbs_per_100g": 3.0,
+                    "fat_per_100g": 0.8,
+                    "also_log_grams": "200g",
+                    "meal_type": "snack",
+                },
+            },
+            "active_date": "2026-12-18",
+        },
+    )
+    assert res.status_code == 200
+    assert "Hüttenkäse 0.8%" in res.json()["message"]
+
+    foods = client.get("/api/foods", params={"q": "Hüttenkäse"}).json()
+    assert len(foods) == 1
+    fid = foods[0]["id"]
+    assert foods[0]["kcal_per_100g"] == 82.0
+
+    day = client.get("/api/day/2026-12-18").json()
+    assert len(day["logs"]) == 1
+    assert day["logs"][0]["kcal"] == 164.0
+
+    # Update food macros via coach action and verify active day's log is recalculated
+    upd = client.post(
+        "/api/coach/apply",
+        json={
+            "action": {
+                "type": "update_food",
+                "summary": "Hüttenkäse kcal auf 90 korrigieren",
+                "params": {"food_id": str(fid), "kcal_per_100g": "90 kcal"},
+            },
+            "active_date": "2026-12-18",
+        },
+    )
+    assert upd.status_code == 200
+    day2 = client.get("/api/day/2026-12-18").json()
+    assert day2["logs"][0]["kcal"] == 180.0
+
+
+def test_gemini_helper_prefers_lite_and_gemma_over_strong_models():
+    from types import SimpleNamespace
+    from app import gemini_helper
+
+    gemini_helper._DISCOVERY_CACHE.clear()
+    gemini_helper._DEAD_MODELS.clear()
+    gemini_helper._COOLDOWNS.clear()
+
+    fake_models = [
+        SimpleNamespace(name="models/gemini-2.5-pro", supported_actions=["generateContent"]),
+        SimpleNamespace(name="models/gemini-3.5-flash", supported_actions=["generateContent"]),
+        SimpleNamespace(name="models/gemini-3.5-flash-lite", supported_actions=["generateContent"]),
+        SimpleNamespace(name="models/gemma-4-31b-it", supported_actions=["generateContent"]),
+    ]
+    fake_client = SimpleNamespace(models=SimpleNamespace(list=lambda: fake_models))
+    candidates = gemini_helper.discover_gemini_models(fake_client, prefer_strong_models=False)
+
+    assert "gemini-2.5-pro" not in candidates
+    assert candidates[0] == "gemini-3.5-flash-lite"
+    assert candidates.index("gemma-4-31b-it") < candidates.index("gemini-3.5-flash")
+
+
+

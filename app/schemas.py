@@ -278,6 +278,8 @@ class LoginRequest(BaseModel):
 
 # ---------- Nutrition Coach Chat ----------
 CoachActionType = Literal[
+    "create_food",
+    "add_food",
     "rename_food",
     "update_food",
     "update_log_grams",

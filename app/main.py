@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import logging
+import re
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from typing import Any
@@ -916,18 +917,132 @@ def api_coach_chat(payload: CoachChatRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=502, detail=str(exc))
 
 
+def _parse_coach_float(val: Any) -> float | None:
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float)):
+        return float(val)
+    s = str(val).strip().replace(",", ".")
+    if not s:
+        return None
+    m = re.search(r"-?\d+(?:\.\d+)?", s)
+    return float(m.group(0)) if m else None
+
+
+def _parse_coach_int(val: Any) -> int | None:
+    num = _parse_coach_float(val)
+    return int(round(num)) if num is not None else None
+
+
 @app.post("/api/coach/apply", response_model=CoachApplyResponse)
 def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
     action = payload.action
     p = action.params or {}
     atype = action.type
 
+    if atype in {"create_food", "add_food"}:
+        name = str(p.get("name") or p.get("food_name") or "").strip()[:160]
+        if not name:
+            raise HTTPException(status_code=400, detail="Missing food name")
+        brand = str(p.get("brand") or "").strip()[:120]
+        aliases = str(p.get("aliases") or "").strip()[:250]
+        def_g = max(1.0, _parse_coach_float(p.get("default_serving_g")) or 100.0)
+        def_label = str(p.get("default_serving_label") or f"{def_g:g} g").strip()[:80]
+        kcal = max(0.0, _parse_coach_float(p.get("kcal_per_100g")) or 0.0)
+        prot = max(0.0, _parse_coach_float(p.get("protein_per_100g")) or 0.0)
+        carbs = max(0.0, _parse_coach_float(p.get("carbs_per_100g")) or 0.0)
+        fat = max(0.0, _parse_coach_float(p.get("fat_per_100g")) or 0.0)
+        fiber = max(0.0, _parse_coach_float(p.get("fiber_per_100g")) or 0.0)
+        sugar = max(0.0, _parse_coach_float(p.get("sugar_per_100g")) or 0.0)
+        sodium = max(0.0, _parse_coach_float(p.get("sodium_mg_per_100g")) or 0.0)
+        cat = normalize_category(str(p.get("category") or "")) or infer_food_category(
+            name, brand, aliases, kcal, prot, carbs, fat
+        )
+
+        existing = (
+            db.query(Food)
+            .filter(func.lower(Food.name) == name.lower(), func.lower(Food.brand) == brand.lower())
+            .first()
+        )
+        if existing:
+            food = existing
+            created_new = False
+            if kcal > 0 or prot > 0 or carbs > 0 or fat > 0:
+                food.kcal_per_100g = round(kcal, 2)
+                food.protein_per_100g = round(prot, 2)
+                food.carbs_per_100g = round(carbs, 2)
+                food.fat_per_100g = round(fat, 2)
+                food.fiber_per_100g = round(fiber, 2)
+                food.sugar_per_100g = round(sugar, 2)
+                food.sodium_mg_per_100g = round(sodium, 2)
+            if aliases:
+                food.aliases = aliases
+            if p.get("default_serving_g") is not None:
+                food.default_serving_g = round(def_g, 2)
+                food.default_serving_label = def_label
+        else:
+            food = Food(
+                name=name,
+                brand=brand,
+                aliases=aliases,
+                category=cat,
+                default_serving_g=round(def_g, 2),
+                default_serving_label=def_label,
+                kcal_per_100g=round(kcal, 2),
+                protein_per_100g=round(prot, 2),
+                carbs_per_100g=round(carbs, 2),
+                fat_per_100g=round(fat, 2),
+                fiber_per_100g=round(fiber, 2),
+                sugar_per_100g=round(sugar, 2),
+                sodium_mg_per_100g=round(sodium, 2),
+                is_favorite=False,
+            )
+            db.add(food)
+            db.flush()
+            created_new = True
+
+        also_grams = _parse_coach_float(p.get("also_log_grams") if p.get("also_log_grams") is not None else p.get("grams"))
+        logged_msg = ""
+        if also_grams is not None and also_grams > 0:
+            g = round(also_grams, 1)
+            f = g / 100.0
+            meal_type = str(p.get("meal_type") or "snack").lower().strip()
+            if meal_type not in {"breakfast", "lunch", "dinner", "snack"}:
+                meal_type = "snack"
+            log_date = str(p.get("log_date") or payload.active_date).strip()
+            entry = FoodLog(
+                log_date=log_date,
+                meal_type=meal_type,
+                food_id=food.id,
+                food_name=food.name,
+                grams=g,
+                kcal=round(food.kcal_per_100g * f, 1),
+                protein_g=round(food.protein_per_100g * f, 1),
+                carbs_g=round(food.carbs_per_100g * f, 1),
+                fat_g=round(food.fat_per_100g * f, 1),
+                fiber_g=round(food.fiber_per_100g * f, 1),
+                sugar_g=round(food.sugar_per_100g * f, 1),
+                sodium_mg=round(food.sodium_mg_per_100g * f, 1),
+                source="coach",
+                notes="",
+            )
+            food.use_count = (food.use_count or 0) + 1
+            db.add(entry)
+            logged_msg = f" & logged {g:g} g ({entry.kcal:.0f} kcal)"
+
+        db.commit()
+        verb = "Added" if created_new else "Updated"
+        return CoachApplyResponse(
+            message=f"{verb} '{food.name}'{logged_msg}",
+            refresh=["day", "foods", "meals", "trends"],
+        )
+
     if atype == "rename_food":
-        fid = p.get("food_id")
+        fid = _parse_coach_int(p.get("food_id"))
         new_name = str(p.get("new_name") or "").strip()[:160]
         if not fid or not new_name:
             raise HTTPException(status_code=400, detail="Missing food_id or new_name")
-        food = db.get(Food, int(fid))
+        food = db.get(Food, fid)
         if not food:
             raise HTTPException(status_code=404, detail="Food not found")
         old_name = food.name
@@ -954,12 +1069,12 @@ def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
         )
 
     if atype == "update_food":
-        fid = p.get("food_id")
-        if not fid:
-            raise HTTPException(status_code=400, detail="Missing food_id")
-        food = db.get(Food, int(fid))
+        fid = _parse_coach_int(p.get("food_id"))
+        food = db.get(Food, fid) if fid else None
+        if not food and p.get("name"):
+            food = db.query(Food).filter(func.lower(Food.name) == str(p["name"]).strip().lower()).first()
         if not food:
-            raise HTTPException(status_code=404, detail="Food not found")
+            raise HTTPException(status_code=404 if fid else 400, detail="Food not found" if fid else "Missing food_id")
         str_fields = {"name": 160, "brand": 120, "aliases": 250, "default_serving_label": 80}
         num_fields = {
             "default_serving_g",
@@ -978,11 +1093,17 @@ def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
                 if k == "name" and not val:
                     continue
                 setattr(food, k, val)
+        macros_changed = False
         for k in num_fields:
             if k in p and p[k] is not None:
-                val = max(0.0, float(p[k]))
+                parsed_num = _parse_coach_float(p[k])
+                if parsed_num is None:
+                    continue
+                val = max(0.0, parsed_num)
                 if k == "default_serving_g":
                     val = max(1.0, val)
+                else:
+                    macros_changed = True
                 setattr(food, k, round(val, 2))
         if "category" in p and p["category"]:
             cat = normalize_category(str(p["category"]))
@@ -991,21 +1112,35 @@ def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
         if food.name != old_name:
             for lg in db.query(FoodLog).filter(FoodLog.food_id == food.id).all():
                 lg.food_name = food.name
+        if macros_changed and p.get("update_logs", True):
+            for lg in (
+                db.query(FoodLog)
+                .filter(FoodLog.food_id == food.id, FoodLog.log_date == payload.active_date)
+                .all()
+            ):
+                f = (lg.grams or 0.0) / 100.0
+                lg.kcal = round(food.kcal_per_100g * f, 1)
+                lg.protein_g = round(food.protein_per_100g * f, 1)
+                lg.carbs_g = round(food.carbs_per_100g * f, 1)
+                lg.fat_g = round(food.fat_per_100g * f, 1)
+                lg.fiber_g = round(food.fiber_per_100g * f, 1)
+                lg.sugar_g = round(food.sugar_per_100g * f, 1)
+                lg.sodium_mg = round(food.sodium_mg_per_100g * f, 1)
         db.commit()
         return CoachApplyResponse(
             message=f"Updated '{food.name}'",
-            refresh=["day", "foods", "meals"],
+            refresh=["day", "foods", "meals", "trends"],
         )
 
     if atype == "update_log_grams":
-        lid = p.get("log_id")
-        grams = p.get("grams")
-        if not lid or grams is None or float(grams) <= 0:
+        lid = _parse_coach_int(p.get("log_id"))
+        grams_val = _parse_coach_float(p.get("grams"))
+        if not lid or grams_val is None or grams_val <= 0:
             raise HTTPException(status_code=400, detail="Missing log_id or valid grams")
-        log = db.get(FoodLog, int(lid))
+        log = db.get(FoodLog, lid)
         if not log:
             raise HTTPException(status_code=404, detail="Log entry not found")
-        new_g = round(float(grams), 1)
+        new_g = round(grams_val, 1)
         food = db.get(Food, log.food_id) if log.food_id else None
         if food:
             f = new_g / 100.0
@@ -1036,10 +1171,10 @@ def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
         )
 
     if atype == "delete_log":
-        lid = p.get("log_id")
+        lid = _parse_coach_int(p.get("log_id"))
         if not lid:
             raise HTTPException(status_code=400, detail="Missing log_id")
-        log = db.get(FoodLog, int(lid))
+        log = db.get(FoodLog, lid)
         if not log:
             raise HTTPException(status_code=404, detail="Log entry not found")
         fname = log.food_name
@@ -1051,37 +1186,64 @@ def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
         )
 
     if atype == "log_food":
-        fid = p.get("food_id")
-        grams = p.get("grams")
+        fid = _parse_coach_int(p.get("food_id"))
+        grams_val = _parse_coach_float(p.get("grams"))
         log_date = str(p.get("log_date") or payload.active_date).strip()
-        if not fid or grams is None or float(grams) <= 0:
-            raise HTTPException(status_code=400, detail="Missing food_id or valid grams")
-        food = db.get(Food, int(fid))
-        if not food:
-            raise HTTPException(status_code=404, detail="Food not found")
-        g = round(float(grams), 1)
+        meal_type = str(p.get("meal_type") or "snack").lower().strip()
+        if meal_type not in {"breakfast", "lunch", "dinner", "snack"}:
+            meal_type = "snack"
+        if grams_val is None or grams_val <= 0:
+            raise HTTPException(status_code=400, detail="Missing valid grams")
+        food = db.get(Food, fid) if fid else None
+        if not food and (p.get("food_name") or p.get("name")):
+            lookup_name = str(p.get("food_name") or p.get("name")).strip().lower()
+            food = db.query(Food).filter(func.lower(Food.name) == lookup_name).first()
+        g = round(grams_val, 1)
         f = g / 100.0
-        entry = FoodLog(
-            log_date=log_date,
-            meal_type="snack",
-            food_id=food.id,
-            food_name=food.name,
-            grams=g,
-            kcal=round(food.kcal_per_100g * f, 1),
-            protein_g=round(food.protein_per_100g * f, 1),
-            carbs_g=round(food.carbs_per_100g * f, 1),
-            fat_g=round(food.fat_per_100g * f, 1),
-            fiber_g=round(food.fiber_per_100g * f, 1),
-            sugar_g=round(food.sugar_per_100g * f, 1),
-            sodium_mg=round(food.sodium_mg_per_100g * f, 1),
-            source="coach",
-            notes="",
-        )
-        food.use_count = (food.use_count or 0) + 1
+        if food:
+            entry = FoodLog(
+                log_date=log_date,
+                meal_type=meal_type,
+                food_id=food.id,
+                food_name=food.name,
+                grams=g,
+                kcal=round(food.kcal_per_100g * f, 1),
+                protein_g=round(food.protein_per_100g * f, 1),
+                carbs_g=round(food.carbs_per_100g * f, 1),
+                fat_g=round(food.fat_per_100g * f, 1),
+                fiber_g=round(food.fiber_per_100g * f, 1),
+                sugar_g=round(food.sugar_per_100g * f, 1),
+                sodium_mg=round(food.sodium_mg_per_100g * f, 1),
+                source="coach",
+                notes="",
+            )
+            food.use_count = (food.use_count or 0) + 1
+            msg_name = food.name
+        else:
+            fname = str(p.get("food_name") or p.get("name") or "").strip()[:160]
+            if not fname:
+                raise HTTPException(status_code=404 if fid else 400, detail="Food not found" if fid else "Missing food_id or food_name")
+            entry = FoodLog(
+                log_date=log_date,
+                meal_type=meal_type,
+                food_id=None,
+                food_name=fname,
+                grams=g,
+                kcal=round(max(0.0, _parse_coach_float(p.get("kcal_per_100g")) or 0.0) * f, 1),
+                protein_g=round(max(0.0, _parse_coach_float(p.get("protein_per_100g")) or 0.0) * f, 1),
+                carbs_g=round(max(0.0, _parse_coach_float(p.get("carbs_per_100g")) or 0.0) * f, 1),
+                fat_g=round(max(0.0, _parse_coach_float(p.get("fat_per_100g")) or 0.0) * f, 1),
+                fiber_g=round(max(0.0, _parse_coach_float(p.get("fiber_per_100g")) or 0.0) * f, 1),
+                sugar_g=round(max(0.0, _parse_coach_float(p.get("sugar_per_100g")) or 0.0) * f, 1),
+                sodium_mg=round(max(0.0, _parse_coach_float(p.get("sodium_mg_per_100g")) or 0.0) * f, 1),
+                source="coach",
+                notes="",
+            )
+            msg_name = fname
         db.add(entry)
         db.commit()
         return CoachApplyResponse(
-            message=f"Logged {food.name} ({g:g} g · {entry.kcal:.0f} kcal)",
+            message=f"Logged {msg_name} ({g:g} g · {entry.kcal:.0f} kcal)",
             refresh=["day", "trends"],
         )
 
@@ -1102,7 +1264,10 @@ def api_coach_apply(payload: CoachApplyRequest, db: Session = Depends(get_db)):
         changed = []
         for k in allowed:
             if k in p and p[k] is not None:
-                val = int(round(float(p[k]))) if k == "water_ml_target" else round(float(p[k]), 1)
+                parsed_val = _parse_coach_float(p[k])
+                if parsed_val is None:
+                    continue
+                val = int(round(parsed_val)) if k == "water_ml_target" else round(parsed_val, 1)
                 if val > 0:
                     setattr(goals, k, val)
                     changed.append(k)

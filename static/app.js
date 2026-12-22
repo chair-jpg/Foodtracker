@@ -20,6 +20,7 @@ const state = {
   meals: [],
   dayData: null,
   dayCache: {},
+  dayMutationSeq: 0,
   parsedDraft: null,
   libraryDraft: null,
   isAnalyzing: false,
@@ -499,6 +500,10 @@ function switchTab(tab) {
 // ---------- Rings, Smooth Count-Up & Day Dashboard ----------
 function animateNumber(el, from, to, decimals = 0, duration = 640) {
   if (!el) return;
+  if (el._animRafId) {
+    cancelAnimationFrame(el._animRafId);
+    el._animRafId = null;
+  }
   if (Math.abs(to - from) < 0.01) {
     el.textContent = decimals > 0 ? to.toFixed(decimals) : Math.round(to);
     return;
@@ -509,9 +514,13 @@ function animateNumber(el, from, to, decimals = 0, duration = 640) {
     const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
     const val = from + (to - from) * eased;
     el.textContent = decimals > 0 ? val.toFixed(decimals) : Math.round(val);
-    if (t < 1) requestAnimationFrame(frame);
+    if (t < 1) {
+      el._animRafId = requestAnimationFrame(frame);
+    } else {
+      el._animRafId = null;
+    }
   }
-  requestAnimationFrame(frame);
+  el._animRafId = requestAnimationFrame(frame);
 }
 
 function popRing(ringCircleId) {
@@ -598,6 +607,7 @@ async function prefetchDay(iso) {
 
 async function loadDay() {
   const targetDate = state.date;
+  const seqAtStart = state.dayMutationSeq;
   // 0ms instant render from cache if available
   const cached = state.dayCache[targetDate];
   if (cached) {
@@ -606,6 +616,8 @@ async function loadDay() {
   }
   try {
     const data = await api(`/api/day/${targetDate}`);
+    // Ignore stale GET responses if a local optimistic mutation occurred while this request was in flight
+    if (state.dayMutationSeq !== seqAtStart) return;
     const prevJson = state.dayData && state.date === targetDate ? JSON.stringify(state.dayData) : "";
     state.dayCache[targetDate] = data;
     if (state.date === targetDate) {
@@ -1264,17 +1276,25 @@ window.deleteDayWeight = async function () {
 };
 
 window.addWater = async function (ml) {
+  const targetDate = state.date;
+  const mySeq = ++state.dayMutationSeq;
   // Optimistic 0ms ring update
   if (state.dayData) {
     state.dayData.water_ml = Math.max(0, (state.dayData.water_ml || 0) + ml);
+    if (state.dayCache[targetDate]) state.dayCache[targetDate].water_ml = state.dayData.water_ml;
     renderDay(state.dayData);
     showToast(`✓ +${ml} ml water`);
   }
   try {
-    await api("/api/water", {
+    const res = await api("/api/water", {
       method: "POST",
-      body: JSON.stringify({ log_date: state.date, amount_ml: ml }),
+      body: JSON.stringify({ log_date: targetDate, amount_ml: ml }),
     });
+    if (res && typeof res.water_ml === "number" && state.dayMutationSeq === mySeq && state.dayData && state.date === targetDate) {
+      state.dayData.water_ml = res.water_ml;
+      if (state.dayCache[targetDate]) state.dayCache[targetDate].water_ml = res.water_ml;
+      renderDay(state.dayData);
+    }
   } catch (err) {
     await loadDay();
     showToast(err.message, true);
@@ -1289,22 +1309,26 @@ window.editDayWater = function (currentMl = 0) {
     step: "50",
     min: "0",
     onSave: async (ml) => {
+      const targetDate = state.date;
+      const mySeq = ++state.dayMutationSeq;
       const amt = Math.max(0, Math.round(ml));
       const prev = state.dayData ? state.dayData.water_ml : 0;
       if (state.dayData) {
         state.dayData.water_ml = amt;
+        if (state.dayCache[targetDate]) state.dayCache[targetDate].water_ml = amt;
         state.expandedLogId = null;
         renderDay(state.dayData);
       }
       showToast(`✓ Water ${amt} ml`);
       try {
-        await api(`/api/water/${state.date}`, {
+        await api(`/api/water/${targetDate}`, {
           method: "PUT",
-          body: JSON.stringify({ log_date: state.date, amount_ml: amt }),
+          body: JSON.stringify({ log_date: targetDate, amount_ml: amt }),
         });
       } catch (err) {
-        if (state.dayData) {
+        if (state.dayMutationSeq === mySeq && state.dayData && state.date === targetDate) {
           state.dayData.water_ml = prev;
+          if (state.dayCache[targetDate]) state.dayCache[targetDate].water_ml = prev;
           renderDay(state.dayData);
         }
         showToast(err.message, true);
@@ -1314,19 +1338,23 @@ window.editDayWater = function (currentMl = 0) {
 };
 
 window.deleteDayWater = async function () {
+  const targetDate = state.date;
+  const mySeq = ++state.dayMutationSeq;
   const prev = state.dayData ? state.dayData.water_ml : 0;
   animateRowExit("water", () => {
-    if (state.dayData) {
+    if (state.dayData && state.date === targetDate) {
       state.dayData.water_ml = 0;
+      if (state.dayCache[targetDate]) state.dayCache[targetDate].water_ml = 0;
       state.expandedLogId = null;
       renderDay(state.dayData);
     }
   });
   try {
-    await api(`/api/water/${state.date}`, { method: "DELETE" });
+    await api(`/api/water/${targetDate}`, { method: "DELETE" });
   } catch (err) {
-    if (state.dayData) {
+    if (state.dayMutationSeq === mySeq && state.dayData && state.date === targetDate) {
       state.dayData.water_ml = prev;
+      if (state.dayCache[targetDate]) state.dayCache[targetDate].water_ml = prev;
       renderDay(state.dayData);
     }
     showToast(err.message, true);

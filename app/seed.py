@@ -424,6 +424,217 @@ BASIC_PRODUCE_FOODS = [
     },
 ]
 
+BASIC_SWEETS_FOODS = [
+    {
+        "name": "Twix (Classic)",
+        "brand": "Mars",
+        "aliases": "twix, twix classic, twix xtra, twix xl",
+        "category": "meals",
+        "default_serving_g": 50.0,
+        "default_serving_label": "1 Packung / 2 Riegel (50 g; Xtra 75 g)",
+        "kcal_per_100g": 493.0,
+        "protein_per_100g": 4.6,
+        "carbs_per_100g": 65.0,
+        "fat_per_100g": 24.0,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 48.0,
+        "sodium_mg_per_100g": 156.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Bounty (Classic)",
+        "brand": "Mars",
+        "aliases": "bounty, bounty classic, bounty trio",
+        "category": "meals",
+        "default_serving_g": 57.0,
+        "default_serving_label": "1 Packung / 2 Riegel (57 g; Trio 85 g)",
+        "kcal_per_100g": 487.0,
+        "protein_per_100g": 3.8,
+        "carbs_per_100g": 60.0,
+        "fat_per_100g": 26.0,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 48.0,
+        "sodium_mg_per_100g": 104.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Snickers (Classic)",
+        "brand": "Mars",
+        "aliases": "snickers, snickers classic, snickers super",
+        "category": "meals",
+        "default_serving_g": 50.0,
+        "default_serving_label": "1 Riegel (50 g; Super 75 g)",
+        "kcal_per_100g": 489.0,
+        "protein_per_100g": 8.6,
+        "carbs_per_100g": 60.0,
+        "fat_per_100g": 23.0,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 51.0,
+        "sodium_mg_per_100g": 208.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Mars (Classic)",
+        "brand": "Mars",
+        "aliases": "mars, mars classic, mars riegel",
+        "category": "meals",
+        "default_serving_g": 51.0,
+        "default_serving_label": "1 Riegel (51 g; Xtra 70 g)",
+        "kcal_per_100g": 443.0,
+        "protein_per_100g": 4.4,
+        "carbs_per_100g": 70.0,
+        "fat_per_100g": 16.0,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 62.0,
+        "sodium_mg_per_100g": 268.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "KitKat (4-Finger)",
+        "brand": "Nestlé",
+        "aliases": "kitkat, kit kat, kitkat chunky",
+        "category": "meals",
+        "default_serving_g": 41.5,
+        "default_serving_label": "1 Packung / 4 Finger (41.5 g; Chunky 40 g)",
+        "kcal_per_100g": 518.0,
+        "protein_per_100g": 8.0,
+        "carbs_per_100g": 58.8,
+        "fat_per_100g": 27.3,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 46.4,
+        "sodium_mg_per_100g": 76.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Kinder Bueno",
+        "brand": "Ferrero",
+        "aliases": "kinder bueno, bueno",
+        "category": "meals",
+        "default_serving_g": 43.0,
+        "default_serving_label": "1 Packung / 2 Riegel (43 g)",
+        "kcal_per_100g": 572.0,
+        "protein_per_100g": 8.6,
+        "carbs_per_100g": 49.5,
+        "fat_per_100g": 37.3,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 41.2,
+        "sodium_mg_per_100g": 108.8,
+        "is_favorite": False,
+    },
+    {
+        "name": "Kinder Riegel",
+        "brand": "Ferrero",
+        "aliases": "kinder riegel, kinder chocolate",
+        "category": "meals",
+        "default_serving_g": 21.0,
+        "default_serving_label": "1 Riegel (21 g)",
+        "kcal_per_100g": 566.0,
+        "protein_per_100g": 8.7,
+        "carbs_per_100g": 53.5,
+        "fat_per_100g": 35.0,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 53.3,
+        "sodium_mg_per_100g": 125.2,
+        "is_favorite": False,
+    },
+    {
+        "name": "Duplo",
+        "brand": "Ferrero",
+        "aliases": "duplo, duplo riegel",
+        "category": "meals",
+        "default_serving_g": 18.2,
+        "default_serving_label": "1 Riegel (18.2 g)",
+        "kcal_per_100g": 551.0,
+        "protein_per_100g": 6.1,
+        "carbs_per_100g": 56.0,
+        "fat_per_100g": 33.5,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 50.4,
+        "sodium_mg_per_100g": 76.4,
+        "is_favorite": False,
+    },
+    {
+        "name": "Hanuta",
+        "brand": "Ferrero",
+        "aliases": "hanuta",
+        "category": "meals",
+        "default_serving_g": 22.0,
+        "default_serving_label": "1 Stück (22 g)",
+        "kcal_per_100g": 542.0,
+        "protein_per_100g": 7.6,
+        "carbs_per_100g": 54.0,
+        "fat_per_100g": 31.9,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 42.6,
+        "sodium_mg_per_100g": 172.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Knoppers",
+        "brand": "Storck",
+        "aliases": "knoppers, waffelschnitte",
+        "category": "meals",
+        "default_serving_g": 25.0,
+        "default_serving_label": "1 Stück (25 g)",
+        "kcal_per_100g": 546.0,
+        "protein_per_100g": 9.2,
+        "carbs_per_100g": 51.6,
+        "fat_per_100g": 32.8,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 34.2,
+        "sodium_mg_per_100g": 224.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Manner Original Neapolitaner Schnitten",
+        "brand": "Manner",
+        "aliases": "manner, mannerschnitten, neapolitaner",
+        "category": "meals",
+        "default_serving_g": 75.0,
+        "default_serving_label": "1 Packung (75 g; 1 Schnitte ~9.4 g)",
+        "kcal_per_100g": 485.0,
+        "protein_per_100g": 5.6,
+        "carbs_per_100g": 65.0,
+        "fat_per_100g": 22.0,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 46.0,
+        "sodium_mg_per_100g": 60.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Haribo Goldbären",
+        "brand": "Haribo",
+        "aliases": "haribo, goldbären, gummibärchen, gummy bears",
+        "category": "meals",
+        "default_serving_g": 25.0,
+        "default_serving_label": "1 Portion (25 g; Packung 175–200 g)",
+        "kcal_per_100g": 343.0,
+        "protein_per_100g": 6.9,
+        "carbs_per_100g": 77.0,
+        "fat_per_100g": 0.5,
+        "fiber_per_100g": 0.0,
+        "sugar_per_100g": 46.0,
+        "sodium_mg_per_100g": 28.0,
+        "is_favorite": False,
+    },
+    {
+        "name": "Milka Alpenmilch Schokolade",
+        "brand": "Milka",
+        "aliases": "milka, alpenmilch, milka schokolade",
+        "category": "meals",
+        "default_serving_g": 16.7,
+        "default_serving_label": "1 Reihe (16.7 g; Tafel 100 g)",
+        "kcal_per_100g": 539.0,
+        "protein_per_100g": 6.5,
+        "carbs_per_100g": 57.0,
+        "fat_per_100g": 31.0,
+        "fiber_per_100g": 2.3,
+        "sugar_per_100g": 55.0,
+        "sodium_mg_per_100g": 112.0,
+        "is_favorite": False,
+    },
+]
+
 STARTER_FOODS = [
     {
         "name": "Skyr Natur",
@@ -1166,7 +1377,7 @@ def ensure_defaults(db: Session) -> None:
     seeded = db.get(AppState, "starter_seeded")
     if seeded is None:
         if db.query(Food).count() == 0:
-            for item in STARTER_FOODS + BASIC_PRODUCE_FOODS:
+            for item in STARTER_FOODS + BASIC_PRODUCE_FOODS + BASIC_SWEETS_FOODS:
                 db.add(Food(**item))
             db.commit()
         seed_starter_meals(db)
@@ -1175,6 +1386,7 @@ def ensure_defaults(db: Session) -> None:
         db.add(AppState(key="starter_seeded", value="1"))
         db.add(AppState(key="burrito_v2_meal_v1", value="1"))
         db.add(AppState(key="produce_basics_v1", value="1"))
+        db.add(AppState(key="sweets_basics_v1", value="1"))
         db.commit()
         return
 
@@ -1199,6 +1411,15 @@ def ensure_defaults(db: Session) -> None:
             if item["name"].strip().lower() not in existing_names:
                 db.add(Food(**item))
         db.add(AppState(key="produce_basics_v1", value="1"))
+        db.commit()
+
+    # One-time migration for existing DBs: add common Spar/Hofer checkout sweets
+    if db.get(AppState, "sweets_basics_v1") is None:
+        existing_names = {(f.name or "").strip().lower() for f in db.query(Food).all()}
+        for item in BASIC_SWEETS_FOODS:
+            if item["name"].strip().lower() not in existing_names:
+                db.add(Food(**item))
+        db.add(AppState(key="sweets_basics_v1", value="1"))
         db.commit()
 
     # Auto-categorize any existing foods that don't have a category yet & merge exact duplicates

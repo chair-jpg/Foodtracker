@@ -3421,26 +3421,13 @@ function renderEnergyBalanceGoalAnswer() {
   if (!eb || !eb.sufficient_data || !ansEl) return;
   const delta = Math.round((_ebGoalKgPerMonth * 7700) / 30);
   const target = Math.round(eb.estimated_tdee_kcal + delta);
-  const vsCurrent = Math.round(target - eb.avg_intake_kcal);
-  const goalTxt =
-    _ebGoalKgPerMonth === 0
-      ? "maintain your weight"
-      : _ebGoalKgPerMonth > 0
-        ? `gain ${_ebGoalKgPerMonth.toFixed(1)} kg/month`
-        : `lose ${Math.abs(_ebGoalKgPerMonth).toFixed(1)} kg/month`;
   const deltaTxt =
     delta === 0
-      ? "right at your baseline"
+      ? "baseline"
       : delta > 0
-        ? `+${delta} kcal above baseline`
-        : `${Math.abs(delta)} kcal below baseline`;
-  const currentTxt =
-    Math.abs(vsCurrent) < 25
-      ? " (about what you eat now)"
-      : vsCurrent > 0
-        ? ` — ${vsCurrent} kcal more than your current ${eb.avg_intake_kcal} avg`
-        : ` — ${Math.abs(vsCurrent)} kcal less than your current ${eb.avg_intake_kcal} avg`;
-  ansEl.innerHTML = `To <strong>${goalTxt}</strong>, eat about <strong class="text-slate-900">${target} kcal/day</strong> <span class="text-slate-500">(${deltaTxt}${currentTxt})</span>.`;
+        ? `+${delta} vs base`
+        : `${delta} vs base`;
+  ansEl.innerHTML = `<span class="num-bold text-slate-900">${target} kcal</span> <span class="text-xs font-medium text-slate-400">(${deltaTxt})</span>`;
 }
 
 function renderEnergyBalance(eb, days) {
@@ -3450,7 +3437,7 @@ function renderEnergyBalance(eb, days) {
   const ebContentEl = document.getElementById("eb-content");
   if (!eb || !ebMetaEl || !ebEmptyEl || !ebContentEl) return;
 
-  ebMetaEl.textContent = `${days}d · ${eb.food_days} food days · ${eb.weigh_ins} weigh-ins`;
+  ebMetaEl.textContent = `${days}d · ${eb.food_days}d food · ${eb.weigh_ins} weigh-ins`;
   if (!eb.sufficient_data) {
     ebEmptyEl.classList.remove("hidden");
     ebContentEl.classList.add("hidden");
@@ -3460,62 +3447,51 @@ function renderEnergyBalance(eb, days) {
   ebEmptyEl.classList.add("hidden");
   ebContentEl.classList.remove("hidden");
 
-  const storyEl = document.getElementById("eb-story");
-  if (storyEl) {
-    const absBal = Math.abs(eb.daily_balance_kcal);
-    const balPhrase =
-      absBal < 40
-        ? "right around your baseline"
-        : eb.daily_balance_kcal > 0
-          ? `<strong class="text-emerald-600">${absBal} kcal above</strong> your baseline`
-          : `<strong class="text-amber-600">${absBal} kcal below</strong> your baseline`;
-    const scalePhrase =
-      Math.abs(eb.monthly_rate_kg) < 0.08
-        ? "your weight stayed roughly flat"
-        : eb.monthly_rate_kg > 0
-          ? `gained <strong class="text-emerald-600">+${eb.monthly_rate_kg.toFixed(2)} kg/month</strong>`
-          : `lost <strong class="text-amber-600">${Math.abs(eb.monthly_rate_kg).toFixed(2)} kg/month</strong>`;
-    storyEl.innerHTML = `You averaged <strong class="text-slate-900">${eb.avg_intake_kcal} kcal/day</strong> (${balPhrase} of <strong class="text-slate-900">${eb.estimated_tdee_kcal} kcal</strong>) and ${scalePhrase}.`;
-  }
+  // Ring 1: Baseline
+  document.getElementById("eb-tdee").textContent = eb.estimated_tdee_kcal;
+  setRing("eb-ring-tdee", 100, 100, "url(#grad-protein)");
 
-  document.getElementById("eb-tdee").textContent = `${eb.estimated_tdee_kcal}`;
+  // Ring 2: You Ate vs Baseline
+  document.getElementById("eb-intake").textContent = eb.avg_intake_kcal;
+  document.getElementById("eb-intake-base").textContent = eb.estimated_tdee_kcal;
+  setRing("eb-ring-intake", eb.avg_intake_kcal, Math.max(1, eb.estimated_tdee_kcal), "url(#grad-kcal)", "url(#grad-kcal-over)");
 
   const balEl = document.getElementById("eb-balance");
-  const balSign = eb.daily_balance_kcal > 0 ? "+" : "";
-  balEl.textContent = `${balSign}${eb.daily_balance_kcal} kcal`;
-  balEl.className = `num-bold text-lg sm:text-xl mt-1 tabular-nums ${
-    Math.abs(eb.daily_balance_kcal) < 40
-      ? "text-slate-900"
-      : eb.daily_balance_kcal > 0
-        ? "text-emerald-600"
-        : "text-amber-600"
-  }`;
-  document.getElementById("eb-balance-sub").textContent =
-    Math.abs(eb.daily_balance_kcal) < 40
-      ? "right at baseline"
-      : eb.daily_balance_kcal > 0
-        ? "above baseline / day"
-        : "below baseline / day";
+  const absBal = Math.abs(eb.daily_balance_kcal);
+  if (absBal < 40) {
+    balEl.textContent = "on base";
+    balEl.className = "text-xs font-semibold text-slate-500 mt-0.5";
+  } else if (eb.daily_balance_kcal > 0) {
+    balEl.textContent = `+${absBal} above`;
+    balEl.className = "text-xs font-semibold text-emerald-600 mt-0.5";
+  } else {
+    balEl.textContent = `${absBal} below`;
+    balEl.className = "text-xs font-semibold text-amber-600 mt-0.5";
+  }
 
+  // Ring 3: Scale Rate
   const rateMoEl = document.getElementById("eb-rate-mo");
   const rateSign = eb.monthly_rate_kg > 0 ? "+" : "";
-  rateMoEl.textContent = `${rateSign}${eb.monthly_rate_kg.toFixed(2)} kg`;
-  rateMoEl.className = `num-bold text-lg sm:text-xl mt-1 tabular-nums ${
+  rateMoEl.textContent = `${rateSign}${eb.monthly_rate_kg.toFixed(2)}`;
+  setRing("eb-ring-rate", Math.min(100, Math.max(12, Math.abs(eb.monthly_rate_kg) * 100)), 100, "url(#grad-weight)");
+
+  const rateWkEl = document.getElementById("eb-rate-wk");
+  const wkSign = eb.weekly_rate_kg > 0 ? "+" : "";
+  rateWkEl.textContent = `${wkSign}${eb.weekly_rate_kg.toFixed(2)} / wk`;
+  rateWkEl.className = `text-xs font-semibold mt-0.5 ${
     Math.abs(eb.monthly_rate_kg) < 0.08
-      ? "text-slate-900"
+      ? "text-slate-400"
       : eb.monthly_rate_kg > 0
         ? "text-emerald-600"
         : "text-amber-600"
   }`;
-  const wkSign = eb.weekly_rate_kg > 0 ? "+" : "";
-  document.getElementById("eb-rate-wk").textContent = `per month (${wkSign}${eb.weekly_rate_kg.toFixed(2)} / wk)`;
 
   renderEnergyBalanceGoalAnswer();
 
   const hintEl = document.getElementById("eb-hint");
   if (hintEl) {
     if (days < 14 || eb.weigh_ins < 5) {
-      hintEl.textContent = "Tip: 14–30d+ with regular weigh-ins gives a steadier baseline.";
+      hintEl.textContent = "14–30d+ gives a steadier baseline.";
       hintEl.classList.remove("hidden");
     } else {
       hintEl.classList.add("hidden");
@@ -3530,8 +3506,8 @@ document.addEventListener("click", (e) => {
   document.querySelectorAll(".eb-goal-btn").forEach((b) => {
     b.className =
       b === btn
-        ? "eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-900 shadow-xs transition"
-        : "eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-500 hover:bg-white transition";
+        ? "eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white text-[#161614] shadow-xs"
+        : "eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]";
   });
   renderEnergyBalanceGoalAnswer();
 });

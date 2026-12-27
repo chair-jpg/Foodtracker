@@ -629,52 +629,83 @@
         </div>
       </div>
 
-      <!-- Baseline & Goal Calculator -->
-      <div id="energy-balance-card" class="card p-4 lg:p-5 space-y-3.5">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <h3 class="text-sm font-semibold text-slate-900">Your Calorie Baseline</h3>
+      <!-- Baseline & Goal Calculator (matching ring aesthetic) -->
+      <div id="energy-balance-card" class="card px-4 pt-4 pb-3.5 lg:p-5 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold text-slate-900">Baseline</h3>
           <span id="eb-meta" class="text-[11px] font-medium text-slate-400 tabular-nums">—</span>
         </div>
 
         <div id="eb-empty" class="hidden text-xs text-slate-500 py-1">
-          Log at least <span class="font-semibold text-slate-700">3 food days</span> and <span class="font-semibold text-slate-700">3 weigh-ins</span> across <span class="font-semibold text-slate-700">5+ days</span> to see how many calories you burn and need.
+          Log <span class="font-semibold text-slate-700">3+ food days</span> &amp; <span class="font-semibold text-slate-700">3+ weigh-ins</span> across <span class="font-semibold text-slate-700">5+ days</span> to estimate baseline.
         </div>
 
         <div id="eb-content" class="space-y-3.5">
-          <!-- Plain-English Summary -->
-          <p id="eb-story" class="text-xs sm:text-[13px] text-slate-600 leading-relaxed"></p>
+          <!-- 3 Minimal Rings -->
+          <div class="grid grid-cols-3 gap-2.5 sm:gap-5 items-start text-center">
 
-          <!-- 3 Plain-Language Cards -->
-          <div class="grid grid-cols-3 gap-2.5 sm:gap-4 text-center">
-            <div class="rounded-2xl bg-slate-50/80 border border-slate-100 px-2.5 py-2.5">
-              <div class="hud-label">Baseline</div>
-              <div id="eb-tdee" class="num-bold text-lg sm:text-xl text-slate-900 mt-1 tabular-nums">—</div>
-              <div class="text-[11px] text-slate-400 mt-0.5">kcal to stay same</div>
+            <!-- Baseline Ring -->
+            <div class="flex flex-col items-center">
+              <div class="relative w-20 h-20 sm:w-24 sm:h-24">
+                <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
+                  <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
+                  <circle fill="none" stroke="rgba(100,116,139,0.12)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                  <circle id="eb-ring-tdee" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-protein)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span id="eb-tdee" class="num-bold text-[18px] sm:text-[22px] text-slate-900 leading-none">—</span>
+                  <span class="mono-data text-[10px] text-slate-400 mt-0.5">kcal</span>
+                </div>
+              </div>
+              <div class="mt-2 hud-label">Baseline</div>
+              <div class="text-xs font-semibold text-slate-400 mt-0.5">maintain</div>
             </div>
-            <div class="rounded-2xl bg-slate-50/80 border border-slate-100 px-2.5 py-2.5">
-              <div class="hud-label">You Ate</div>
-              <div id="eb-balance" class="num-bold text-lg sm:text-xl text-slate-900 mt-1 tabular-nums">—</div>
-              <div id="eb-balance-sub" class="text-[11px] text-slate-400 mt-0.5">vs baseline</div>
+
+            <!-- You Ate vs Baseline Ring -->
+            <div class="flex flex-col items-center">
+              <div class="relative w-20 h-20 sm:w-24 sm:h-24">
+                <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
+                  <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
+                  <circle fill="none" stroke="rgba(244,63,94,0.10)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                  <circle id="eb-ring-intake" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-kcal)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span id="eb-intake" class="num-bold text-[18px] sm:text-[22px] text-slate-900 leading-none">—</span>
+                  <span class="mono-data text-[10px] text-slate-400 mt-0.5">/ <span id="eb-intake-base">—</span></span>
+                </div>
+              </div>
+              <div class="mt-2 hud-label">You Ate</div>
+              <div id="eb-balance" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
             </div>
-            <div class="rounded-2xl bg-slate-50/80 border border-slate-100 px-2.5 py-2.5">
-              <div class="hud-label">Scale Change</div>
-              <div id="eb-rate-mo" class="num-bold text-lg sm:text-xl text-slate-900 mt-1 tabular-nums">—</div>
-              <div id="eb-rate-wk" class="text-[11px] text-slate-400 mt-0.5">per month</div>
+
+            <!-- Scale Change Ring -->
+            <div class="flex flex-col items-center">
+              <div class="relative w-20 h-20 sm:w-24 sm:h-24">
+                <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
+                  <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
+                  <circle fill="none" stroke="rgba(16,185,129,0.12)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                  <circle id="eb-ring-rate" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-weight)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span id="eb-rate-mo" class="num-bold text-[18px] sm:text-[22px] text-slate-900 leading-none">—</span>
+                  <span class="mono-data text-[10px] text-slate-400 mt-0.5">kg/mo</span>
+                </div>
+              </div>
+              <div class="mt-2 hud-label">Scale</div>
+              <div id="eb-rate-wk" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
             </div>
+
           </div>
 
-          <!-- Interactive "How much should I eat?" Planner -->
-          <div class="rounded-2xl bg-slate-50/70 border border-slate-100 p-3 space-y-2.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-xs font-semibold text-slate-700">How much should I eat to…</span>
-              <div class="inline-flex flex-wrap gap-1" id="eb-goal-pills">
-                <button type="button" data-kg-mo="-0.5" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-500 hover:bg-white transition">Lose 0.5 kg/mo</button>
-                <button type="button" data-kg-mo="0" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-500 hover:bg-white transition">Maintain</button>
-                <button type="button" data-kg-mo="0.5" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white text-slate-900 shadow-xs transition">Gain 0.5 kg/mo</button>
-                <button type="button" data-kg-mo="1.0" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-500 hover:bg-white transition">Gain 1.0 kg/mo</button>
-              </div>
+          <!-- Compact Goal Pill Switcher + Target Readout -->
+          <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2.5 flex-wrap">
+            <div class="inline-flex bg-[#eae8e1] p-1 rounded-full gap-0.5" id="eb-goal-pills">
+              <button type="button" data-kg-mo="-0.5" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">-0.5</button>
+              <button type="button" data-kg-mo="0" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">0</button>
+              <button type="button" data-kg-mo="0.5" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white text-[#161614] shadow-xs">+0.5</button>
+              <button type="button" data-kg-mo="1.0" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">+1.0 kg/mo</button>
             </div>
-            <div id="eb-goal-answer" class="text-xs sm:text-[13px] text-slate-700 font-medium tabular-nums">—</div>
+            <div id="eb-goal-answer" class="text-xs sm:text-sm font-semibold text-slate-800 tabular-nums">—</div>
           </div>
 
           <div id="eb-hint" class="hidden text-[11px] text-slate-400 text-center"></div>

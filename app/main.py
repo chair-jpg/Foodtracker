@@ -733,6 +733,17 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
     )
     weight_by_day = {w.log_date: float(w.weight_kg) for w in weight_rows}
 
+    water_rows = (
+        db.query(
+            WaterLog.log_date,
+            func.sum(WaterLog.amount_ml).label("water_ml"),
+        )
+        .filter(WaterLog.log_date >= query_start, WaterLog.log_date <= end_str)
+        .group_by(WaterLog.log_date)
+        .all()
+    )
+    water_by_day = {r.log_date: max(0, int(r.water_ml or 0)) for r in water_rows if (r.water_ml or 0) > 0}
+
     all_dates = [start_date - timedelta(days=6) + timedelta(days=i) for i in range(days + 6)]
     daily_series: list[dict[str, Any]] = []
 
@@ -746,6 +757,7 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
         kcal_vals = [nutrition_by_day[wd]["kcal"] for wd in window_dates if wd in nutrition_by_day]
         prot_vals = [nutrition_by_day[wd]["protein_g"] for wd in window_dates if wd in nutrition_by_day]
         w_vals = [weight_by_day[wd] for wd in window_dates if wd in weight_by_day]
+        water_vals = [water_by_day[wd] for wd in window_dates if wd in water_by_day]
 
         day_nutr = nutrition_by_day.get(ds)
         daily_series.append(
@@ -760,6 +772,8 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
                 "protein_7d_avg": round(sum(prot_vals) / len(prot_vals), 1) if prot_vals else None,
                 "weight_kg": weight_by_day.get(ds),
                 "weight_7d_avg": round(sum(w_vals) / len(w_vals), 2) if w_vals else None,
+                "water_ml": water_by_day.get(ds),
+                "water_7d_avg": round(sum(water_vals) / len(water_vals)) if water_vals else None,
             }
         )
 
@@ -769,7 +783,7 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
         d_obj = date.fromisoformat(row["date"])
         iso_y, iso_w, _ = d_obj.isocalendar()
         wk = f"{iso_y}-W{iso_w:02d}"
-        bucket = weeks.setdefault(wk, {"kcal": [], "protein": [], "carbs": [], "fat": [], "weight": []})
+        bucket = weeks.setdefault(wk, {"kcal": [], "protein": [], "carbs": [], "fat": [], "weight": [], "water": []})
         if row["kcal"] is not None:
             bucket["kcal"].append(row["kcal"])
             bucket["protein"].append(row["protein_g"])
@@ -777,6 +791,8 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
             bucket["fat"].append(row["fat_g"])
         if row["weight_kg"] is not None:
             bucket["weight"].append(row["weight_kg"])
+        if row["water_ml"] is not None:
+            bucket["water"].append(row["water_ml"])
 
     weekly_averages = []
     for wk, b in weeks.items():
@@ -789,6 +805,7 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
                 "avg_carbs_g": round(sum(b["carbs"]) / len(b["carbs"]), 1) if b["carbs"] else None,
                 "avg_fat_g": round(sum(b["fat"]) / len(b["fat"]), 1) if b["fat"] else None,
                 "avg_weight_kg": round(sum(b["weight"]) / len(b["weight"]), 2) if b["weight"] else None,
+                "avg_water_ml": round(sum(b["water"]) / len(b["water"])) if b["water"] else None,
             }
         )
 
@@ -796,6 +813,7 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
     period_kcal = [r["kcal"] for r in daily_series if r["kcal"] is not None]
     period_prot = [r["protein_g"] for r in daily_series if r["protein_g"] is not None]
     period_weight = [r["weight_kg"] for r in daily_series if r["weight_kg"] is not None]
+    period_water = [r["water_ml"] for r in daily_series if r["water_ml"] is not None]
 
     # Trend delta: compare latest logged weight in period vs earliest logged weight in period
     weight_delta = None
@@ -811,6 +829,7 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
             "avg_7d_protein_g": round(sum(period_prot) / len(period_prot), 1) if period_prot else None,
             "avg_7d_weight_kg": round(sum(period_weight) / len(period_weight), 2) if period_weight else None,
             "weight_delta_7d_kg": weight_delta,
+            "avg_7d_water_ml": round(sum(period_water) / len(period_water)) if period_water else None,
         },
         "goals": GoalSettingsSchema.model_validate(goals).model_dump() if goals else None,
     }

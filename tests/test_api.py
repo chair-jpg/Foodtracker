@@ -123,6 +123,8 @@ def test_meal_template_and_analytics(client: TestClient):
         assert res.status_code == 200
         w_res = client.post("/api/weights", json={"log_date": d, "weight_kg": 80.0 - offset * 0.2})
         assert w_res.status_code == 200
+        wa_res = client.post("/api/water", json={"log_date": d, "amount_ml": 2000 + offset * 250})
+        assert wa_res.status_code == 200
 
     analytics = client.get("/api/analytics?days=14").json()
     assert len(analytics["daily"]) == 14
@@ -131,6 +133,7 @@ def test_meal_template_and_analytics(client: TestClient):
     assert dates[-1] == (today - timedelta(days=1)).isoformat()
     assert analytics["summary"]["avg_7d_kcal"] > 0
     assert analytics["summary"]["avg_7d_weight_kg"] is not None
+    assert analytics["summary"]["avg_7d_water_ml"] == 2375
 
 
 def test_gemini_parser_uses_exact_library_macros(client: TestClient):

@@ -3414,7 +3414,7 @@ let _lastAnalyticsKey = null;
 
 function renderAnalytics(data) {
   const analyticsKey = `${isDarkTheme() ? "dark" : "light"}:${JSON.stringify(data)}`;
-  if (analyticsKey === _lastAnalyticsKey && state.charts.kcal && state.charts.protein && state.charts.weight) {
+  if (analyticsKey === _lastAnalyticsKey && state.charts.kcal && state.charts.protein && state.charts.weight && state.charts.water) {
     return;
   }
   _lastAnalyticsKey = analyticsKey;
@@ -3423,6 +3423,7 @@ function renderAnalytics(data) {
   const g = data.goals || {};
   const kcalGoal = g.kcal_target || 2200;
   const protGoal = g.protein_g_target || 160;
+  const waterGoal = g.water_ml_target || 2500;
   const titleEl = document.getElementById("trends-period-title");
   if (titleEl) titleEl.textContent = `${data.days}-Day Average`;
 
@@ -3653,6 +3654,58 @@ function renderAnalytics(data) {
     plugins: [chartCrosshairPlugin],
   });
 
+  // Water: Hydration Waveform Signal
+  const waterCanvas = document.getElementById("water-chart");
+  if (waterCanvas) {
+    if (state.charts.water) state.charts.water.destroy();
+    state.charts.water = new Chart(waterCanvas, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Daily",
+            data: data.daily.map((d) => d.water_ml),
+            borderColor: "rgba(14, 165, 233, 0.35)",
+            borderWidth: 1.25,
+            tension: 0.25,
+            pointRadius: 2.8,
+            pointBackgroundColor: "#ffffff",
+            pointBorderColor: "#0ea5e9",
+            pointBorderWidth: 1.5,
+            pointHoverRadius: 5,
+            spanGaps: true,
+            order: 2,
+          },
+          {
+            label: "Rolling avg",
+            data: data.daily.map((d) => d.water_7d_avg),
+            borderColor: "#0284c7",
+            backgroundColor: makeAreaGradient("water-chart", "14, 165, 233", 0.16),
+            fill: true,
+            borderWidth: 2,
+            tension: 0.48,
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            spanGaps: true,
+            order: 1,
+          },
+          {
+            label: "Target",
+            data: labels.map(() => waterGoal),
+            borderColor: "rgba(100, 116, 139, 0.32)",
+            borderDash: [3, 5],
+            borderWidth: 1,
+            pointRadius: 0,
+            order: 3,
+          },
+        ],
+      },
+      options: smoothChartOptions("ml", true, { key: "water", accent: "text-sky-600", decimals: 0 }),
+      plugins: [chartCrosshairPlugin],
+    });
+  }
+
   // Weekly numbers (inside collapsed details)
   const tbody = document.getElementById("weekly-table-body");
   tbody.innerHTML = [...data.weekly]
@@ -3663,7 +3716,8 @@ function renderAnalytics(data) {
         <td class="py-2 pr-3 font-semibold text-slate-900">${w.week}</td>
         <td class="py-2 pr-3 font-semibold text-[#ff6b4a]">${w.avg_kcal != null ? Math.round(w.avg_kcal) : "—"}</td>
         <td class="py-2 pr-3 font-semibold text-indigo-600">${w.avg_protein_g != null ? `${Math.round(w.avg_protein_g)}g` : "—"}</td>
-        <td class="py-2 font-semibold text-emerald-600">${w.avg_weight_kg != null ? `${w.avg_weight_kg.toFixed(2)} kg` : "—"}</td>
+        <td class="py-2 pr-3 font-semibold text-emerald-600">${w.avg_weight_kg != null ? `${w.avg_weight_kg.toFixed(2)} kg` : "—"}</td>
+        <td class="py-2 font-semibold text-sky-600">${w.avg_water_ml != null ? `${Math.round(w.avg_water_ml)} ml` : "—"}</td>
       </tr>`
     )
     .join("");

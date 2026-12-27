@@ -592,6 +592,19 @@
         </div>
         <div class="h-44 lg:h-52"><canvas id="weight-chart"></canvas></div>
       </div>
+
+      <div class="card p-5 space-y-3 lg:col-span-2">
+        <div class="flex items-center justify-between gap-2 min-h-[22px]">
+          <h3 class="text-sm font-semibold text-slate-900">Water</h3>
+          <div id="water-chart-legend" class="flex items-center gap-3 text-[11px] text-slate-400 font-medium">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-sky-500/25 border border-sky-500/50"></span>Daily</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-0.5 bg-sky-600"></span>Avg</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3.5 border-t border-dashed border-slate-400"></span>Target</span>
+          </div>
+          <div id="water-chart-readout" class="hidden text-xs font-medium text-slate-600 tabular-nums"></div>
+        </div>
+        <div class="h-48"><canvas id="water-chart"></canvas></div>
+      </div>
       </div>
 
       <!-- Optional Weekly Breakdown (tucked away cleanly) -->
@@ -604,7 +617,8 @@
                 <th class="py-2 pr-3 font-semibold">Week</th>
                 <th class="py-2 pr-3 font-semibold">kcal</th>
                 <th class="py-2 pr-3 font-semibold">Protein</th>
-                <th class="py-2 font-semibold">Weight</th>
+                <th class="py-2 pr-3 font-semibold">Weight</th>
+                <th class="py-2 font-semibold">Water</th>
               </tr>
             </thead>
             <tbody id="weekly-table-body" class="divide-y divide-slate-100"></tbody>

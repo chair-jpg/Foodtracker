@@ -688,11 +688,14 @@ def _build_coach_context(db: Session, active_date: str) -> str:
     else:
         day_lines.append("TODAY'S LOGS: (none yet)")
 
-    # Last 30 days summary
+    # Last 30 days summary (exclude today so incomplete logs don't skew averages)
+    today = date.today()
     try:
         end_d = date.fromisoformat(active_date)
     except ValueError:
-        end_d = date.today()
+        end_d = today
+    if end_d >= today:
+        end_d = today - timedelta(days=1)
     start_str = (end_d - timedelta(days=29)).isoformat()
     end_str = end_d.isoformat()
 

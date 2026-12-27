@@ -460,6 +460,7 @@ function bindEvents() {
   });
 
   // Gentle 15s background sync while visible (so side-by-side desktop + phone stay in sync automatically)
+  // Trends exclude the current day, so don't poll/reanimate them on a timer.
   setInterval(() => {
     if (document.visibilityState !== "visible") return;
     if (state.isRecording || state.isLibraryRecording || _openSwipeEl) return;
@@ -468,8 +469,6 @@ function bindEvents() {
     } else if (state.activeTab === "foods") {
       loadFoods(document.getElementById("food-search")?.value || "");
       loadMeals();
-    } else if (state.activeTab === "trends") {
-      loadAnalytics();
     }
   }, 15000);
 
@@ -3411,7 +3410,15 @@ function makeAreaGradient(canvasId, rgb, topAlpha = 0.28) {
   return grad;
 }
 
+let _lastAnalyticsKey = null;
+
 function renderAnalytics(data) {
+  const analyticsKey = `${isDarkTheme() ? "dark" : "light"}:${JSON.stringify(data)}`;
+  if (analyticsKey === _lastAnalyticsKey && state.charts.kcal && state.charts.protein && state.charts.weight) {
+    return;
+  }
+  _lastAnalyticsKey = analyticsKey;
+
   const s = data.summary;
   const g = data.goals || {};
   const kcalGoal = g.kcal_target || 2200;

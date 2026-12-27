@@ -301,7 +301,10 @@
               </div>
             </div>
             <div class="mt-1.5 hud-label">Water</div>
-            <button onclick="addWater(300)" class="mt-0.5 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-600 hover:bg-sky-100 border border-sky-200/60 transition">+ 300 ml</button>
+            <div class="mt-0.5 flex flex-col items-center gap-1">
+              <button onclick="addWater(300)" class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-600 hover:bg-sky-100 border border-sky-200/60 transition">+ 300 ml</button>
+              <button onclick="addWater(500)" class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-600 hover:bg-sky-100 border border-sky-200/60 transition">+ 500 ml</button>
+            </div>
           </div>
 
         </div>
@@ -699,11 +702,18 @@
 
           <!-- Compact Goal Pill Switcher + Target Readout -->
           <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2.5 flex-wrap">
-            <div class="inline-flex bg-[#eae8e1] p-1 rounded-full gap-0.5" id="eb-goal-pills">
+            <div class="inline-flex flex-wrap bg-[#eae8e1] p-1 rounded-2xl sm:rounded-full gap-0.5" id="eb-goal-pills">
+              <button type="button" data-kg-mo="-3" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">-3</button>
+              <button type="button" data-kg-mo="-2.5" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">-2.5</button>
+              <button type="button" data-kg-mo="-2" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">-2</button>
+              <button type="button" data-kg-mo="-1.5" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">-1.5</button>
+              <button type="button" data-kg-mo="-1" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">-1</button>
               <button type="button" data-kg-mo="-0.5" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">-0.5</button>
               <button type="button" data-kg-mo="0" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">0</button>
               <button type="button" data-kg-mo="0.5" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white text-[#161614] shadow-xs">+0.5</button>
-              <button type="button" data-kg-mo="1.0" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">+1.0 kg/mo</button>
+              <button type="button" data-kg-mo="1" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">+1</button>
+              <button type="button" data-kg-mo="1.5" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">+1.5</button>
+              <button type="button" data-kg-mo="2" class="eb-goal-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#6f6e68]">+2 kg/mo</button>
             </div>
             <div id="eb-goal-answer" class="text-xs sm:text-sm font-semibold text-slate-800 tabular-nums">—</div>
           </div>

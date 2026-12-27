@@ -607,9 +607,9 @@ async function prefetchDay(iso) {
 async function loadDay() {
   const targetDate = state.date;
   const seqAtStart = state.dayMutationSeq;
-  // 0ms instant render from cache if available
+  // 0ms instant render from cache when switching to a cached day
   const cached = state.dayCache[targetDate];
-  if (cached) {
+  if (cached && cached !== state.dayData) {
     state.dayData = cached;
     renderDay(cached);
   }
@@ -1371,6 +1371,7 @@ window.editLogGrams = function (logId, currentGrams, foodId = null) {
     pieceWeight: pw,
     onSave: async (grams) => {
       // Optimistic 0ms scale + ring update
+      state.dayMutationSeq += 1;
       if (state.dayData) {
         const item = state.dayData.logs.find((x) => x.id === logId);
         if (item && item.grams > 0) {
@@ -1398,6 +1399,7 @@ window.editLogGrams = function (logId, currentGrams, foodId = null) {
 };
 
 window.deleteLog = async function (logId) {
+  state.dayMutationSeq += 1;
   animateRowExit(`log-${logId}`, () => {
     if (state.dayData) {
       state.dayData.logs = state.dayData.logs.filter((x) => x.id !== logId);
@@ -1415,6 +1417,7 @@ window.deleteLog = async function (logId) {
 };
 
 window.deleteLogGroup = async function (ids, rowKey = null) {
+  state.dayMutationSeq += 1;
   const idSet = new Set(ids);
   const finish = () => {
     if (state.dayData) {
@@ -2190,6 +2193,7 @@ async function confirmParsedItems() {
 
   const includeWater = draft.water_ml > 0 && document.getElementById("parsed-water-check").checked;
   const includeWeight = draft.weight_kg != null && draft.weight_kg > 0 && document.getElementById("parsed-weight-check").checked;
+  const mySeq = ++state.dayMutationSeq;
 
   // Step 1: Smoothly collapse preview card (440ms)
   state.parsedDraft = null;
@@ -2302,8 +2306,8 @@ async function confirmParsedItems() {
       tasks.push(api("/api/weights", { method: "POST", body: JSON.stringify({ log_date: state.date, weight_kg: draft.weight_kg }) }));
     }
     await Promise.all(tasks);
-    // Quietly sync real DB IDs in background
-    loadDay();
+    // Quietly sync real DB IDs in background (only if no newer optimistic mutation started)
+    if (state.dayMutationSeq === mySeq) loadDay();
     if (draft.items.some((i) => i._saveToLib)) loadFoods();
   } catch (err) {
     await loadDay();
@@ -2328,6 +2332,7 @@ async function submitEmptyEntry(e) {
   const protein_g = parseFloat(document.getElementById("empty-protein").value) || 0;
   const label = document.getElementById("empty-label").value.trim() || "Quick entry";
   closeEmptyEntryModal();
+  const mySeq = ++state.dayMutationSeq;
 
   // 0ms Optimistic UI
   if (state.dayData) {
@@ -2374,7 +2379,7 @@ async function submitEmptyEntry(e) {
         source: "quick_entry",
       }),
     });
-    loadDay();
+    if (state.dayMutationSeq === mySeq) loadDay();
   } catch (err) {
     await loadDay();
     showToast(err.message, true);
@@ -2445,6 +2450,7 @@ async function submitQuickLog(e) {
   const fid = Number(document.getElementById("quick-log-food-select").value);
   const grams = parseFloat(document.getElementById("quick-log-grams").value);
   closeQuickLogModal();
+  const mySeq = ++state.dayMutationSeq;
 
   // 0ms Optimistic UI
   const food = state.foods.find((f) => f.id === fid);
@@ -2482,7 +2488,7 @@ async function submitQuickLog(e) {
       method: "POST",
       body: JSON.stringify({ log_date: state.date, meal_type: "snack", food_id: fid, grams }),
     });
-    loadDay();
+    if (state.dayMutationSeq === mySeq) loadDay();
   } catch (err) {
     await loadDay();
     showToast(err.message, true);
@@ -3269,6 +3275,7 @@ window.logMealTemplate = async function (id, btnEl = null) {
   }
 
   // 0ms Optimistic UI
+  const mySeq = ++state.dayMutationSeq;
   const tpl = state.meals.find((m) => m.id === id) || (state.dayData && (state.dayData.quick_meals || []).find((m) => m.id === id));
   if (state.dayData && tpl && tpl.items) {
     const tempBase = -Date.now();
@@ -3304,7 +3311,7 @@ window.logMealTemplate = async function (id, btnEl = null) {
       method: "POST",
       body: JSON.stringify({ log_date: state.date, meal_type: "snack", multiplier: 1.0 }),
     });
-    loadDay();
+    if (state.dayMutationSeq === mySeq) loadDay();
   } catch (err) {
     await loadDay();
     showToast(err.message, true);

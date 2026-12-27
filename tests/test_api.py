@@ -572,4 +572,48 @@ def test_gemini_helper_prefers_lite_and_gemma_over_strong_models():
     assert candidates.index("gemma-4-31b-it") < candidates.index("gemini-3.5-flash")
 
 
+def test_migrate_water_250_to_300_only_recent_250ml():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from app.database import Base
+    from app.main import _migrate_water_250_to_300
+    from app.models import WaterLog
+
+    eng = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Session = sessionmaker(autocommit=False, autoflush=False, bind=eng)
+    Base.metadata.create_all(bind=eng)
+    db = Session()
+    try:
+        db.add_all([
+            WaterLog(log_date="2026-12-10", amount_ml=250),  # older than 2 weeks -> untouched
+            WaterLog(log_date="2026-12-15", amount_ml=250),  # within 2 weeks -> 300
+            WaterLog(log_date="2026-12-27", amount_ml=250),  # within 2 weeks -> 300
+            WaterLog(log_date="2026-12-20", amount_ml=500),  # non-250 ml -> untouched
+        ])
+        db.commit()
+
+        updated = _migrate_water_250_to_300(db)
+        assert updated == 2
+
+        rows = {
+            (r.log_date, r.amount_ml)
+            for r in db.query(WaterLog).all()
+        }
+        assert rows == {
+            ("2026-12-10", 250),
+            ("2026-12-15", 300),
+            ("2026-12-27", 300),
+            ("2026-12-20", 500),
+        }
+
+        # Idempotent: adding a new 250 ml entry later must not be touched by a second call
+        db.add(WaterLog(log_date="2026-12-27", amount_ml=250))
+        db.commit()
+        assert _migrate_water_250_to_300(db) == 0
+    finally:
+        db.close()
+
+
 

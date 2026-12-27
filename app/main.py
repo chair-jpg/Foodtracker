@@ -25,7 +25,7 @@ from app.gemini_service import (
     parse_library_input,
     transcribe_audio_input,
 )
-from app.models import Food, FoodLog, GoalSettings, MealTemplate, MealTemplateItem, WaterLog, WeightLog
+from app.models import AppState, Food, FoodLog, GoalSettings, MealTemplate, MealTemplateItem, WaterLog, WeightLog
 from app.schemas import (
     AutofillFoodRequest,
     CoachApplyRequest,
@@ -80,6 +80,29 @@ def _is_authenticated(request: Request) -> bool:
 _db_initialized = False
 
 
+_WATER_MIGRATION_KEY = "migration_water_250_to_300_v1"
+_WATER_MIGRATION_START = "2026-12-13"
+_WATER_MIGRATION_END = "2026-12-27"
+
+
+def _migrate_water_250_to_300(db: Session) -> int:
+    """One-time fix: convert 250 ml water entries from the last 2 weeks to 300 ml."""
+    if db.query(AppState).filter(AppState.key == _WATER_MIGRATION_KEY).first():
+        return 0
+    updated = (
+        db.query(WaterLog)
+        .filter(
+            WaterLog.amount_ml == 250,
+            WaterLog.log_date >= _WATER_MIGRATION_START,
+            WaterLog.log_date <= _WATER_MIGRATION_END,
+        )
+        .update({WaterLog.amount_ml: 300}, synchronize_session=False)
+    )
+    db.add(AppState(key=_WATER_MIGRATION_KEY, value=f"updated:{updated}"))
+    db.commit()
+    return int(updated)
+
+
 def _ensure_db_ready() -> None:
     global _db_initialized
     if _db_initialized:
@@ -93,6 +116,7 @@ def _ensure_db_ready() -> None:
     db = SessionLocal()
     try:
         ensure_defaults(db)
+        _migrate_water_250_to_300(db)
     finally:
         db.close()
     _db_initialized = True

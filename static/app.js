@@ -251,6 +251,14 @@ function bindEvents() {
     const hidden = box.classList.toggle("hidden");
     btn.textContent = hidden ? "More details ▾" : "Less details ▴";
   });
+  const trendsToggleBtn = document.getElementById("toggle-trends-details-btn");
+  if (trendsToggleBtn) {
+    trendsToggleBtn.addEventListener("click", () => {
+      const box = document.getElementById("more-trend-nutrients");
+      const hidden = box.classList.toggle("hidden");
+      trendsToggleBtn.textContent = hidden ? "More details ▾" : "Less details ▴";
+    });
+  }
 
   // AI Add / Parse + Native Gemini Voice Recording + Photo Attachment
   document.getElementById("parse-btn").addEventListener("click", handleParseFood);
@@ -446,6 +454,10 @@ function bindEvents() {
           ? "range-btn px-3.5 py-1 rounded-full text-xs font-semibold bg-white text-[#161614] shadow-xs"
           : "range-btn px-3.5 py-1 rounded-full text-xs font-semibold text-[#6f6e68]";
       });
+      _selectedChartIdx.kcal = null;
+      _selectedChartIdx.protein = null;
+      _selectedChartIdx.weight = null;
+      _selectedChartIdx.water = null;
       loadAnalytics();
     });
   });
@@ -3418,6 +3430,43 @@ function makeAreaGradient(canvasId, rgb, topAlpha = 0.28) {
 }
 
 let _lastAnalyticsKey = null;
+const _selectedChartIdx = { kcal: null, protein: null, weight: null, water: null };
+
+function updateChartReadout(chart, readoutCfg, unit) {
+  const legendEl = document.getElementById(`${readoutCfg.key}-chart-legend`);
+  const outEl = document.getElementById(`${readoutCfg.key}-chart-readout`);
+  if (!legendEl || !outEl) return;
+  const idx = _selectedChartIdx[readoutCfg.key];
+  if (idx == null || idx < 0 || !chart.data.labels || idx >= chart.data.labels.length) {
+    outEl.classList.add("hidden");
+    legendEl.classList.remove("hidden");
+    return;
+  }
+  const fmtVal = (v, dec) => (dec > 0 ? Number(v).toFixed(dec) : Math.round(Number(v)));
+  const dateLabel = chart.data.labels[idx];
+  const primaryDs = chart.data.datasets.find((d) => d.label === "Daily" || d.label === "Weigh-in");
+  const avgDs = chart.data.datasets.find((d) => d.label === "Rolling avg" || d.label === "Trend");
+  const primaryVal = primaryDs ? primaryDs.data[idx] : null;
+  const avgVal = avgDs ? avgDs.data[idx] : null;
+  if (primaryVal == null && avgVal == null) {
+    outEl.classList.add("hidden");
+    legendEl.classList.remove("hidden");
+    return;
+  }
+  const unitStr = unit ? ` ${unit}` : "";
+  const parts = [];
+  if (dateLabel) parts.push(`<span class="text-slate-400">${escapeHtml(dateLabel)}</span>`);
+  if (primaryVal != null) {
+    parts.push(`<span class="font-bold ${readoutCfg.accent}">${fmtVal(primaryVal, readoutCfg.decimals)}${unitStr}</span>`);
+  }
+  if (avgVal != null) {
+    const avgLabel = readoutCfg.key === "weight" ? "Trend" : "Avg";
+    parts.push(`<span class="text-slate-400">${avgLabel} ${fmtVal(avgVal, readoutCfg.decimals)}${unitStr}</span>`);
+  }
+  outEl.innerHTML = parts.join(` <span class="text-slate-300 mx-0.5">·</span> `);
+  legendEl.classList.add("hidden");
+  outEl.classList.remove("hidden");
+}
 
 function renderAnalytics(data) {
   const analyticsKey = `${isDarkTheme() ? "dark" : "light"}:${JSON.stringify(data)}`;
@@ -3518,7 +3567,54 @@ function renderAnalytics(data) {
     deltaEl.className = "text-xs font-semibold text-slate-400 mt-0.5";
   }
 
+  // Water Avg Ring
+  const goalWaterEl = document.getElementById("trend-goal-water");
+  const diffWaterEl = document.getElementById("trend-diff-water");
+  if (goalWaterEl) goalWaterEl.textContent = (waterGoal / 1000).toFixed(1);
+  if (s.avg_7d_water_ml != null) {
+    document.getElementById("kpi-water").textContent = (s.avg_7d_water_ml / 1000).toFixed(2);
+    setRing("trend-ring-water", s.avg_7d_water_ml, waterGoal, "url(#grad-water)");
+    const wDiffMl = Math.round(s.avg_7d_water_ml - waterGoal);
+    if (wDiffMl >= 0) {
+      diffWaterEl.textContent = wDiffMl === 0 ? "On target" : `+${wDiffMl} ml over`;
+      diffWaterEl.className = "text-xs font-semibold text-sky-600 mt-0.5";
+    } else {
+      diffWaterEl.textContent = `${Math.abs(wDiffMl)} ml under`;
+      diffWaterEl.className = "text-xs font-semibold text-slate-500 mt-0.5";
+    }
+  } else {
+    document.getElementById("kpi-water").textContent = "—";
+    setRing("trend-ring-water", 0, waterGoal, "url(#grad-water)");
+    diffWaterEl.textContent = "No data";
+    diffWaterEl.className = "text-xs font-semibold text-slate-400 mt-0.5";
+  }
+
+  // Expandable Secondary Nutrient Average Bars (matching Today)
+  const setTrendBarRow = (valId, goalId, barId, val, goal, decimals = 0) => {
+    const valEl = document.getElementById(valId);
+    const goalEl = document.getElementById(goalId);
+    if (goalEl) goalEl.textContent = Math.round(goal);
+    if (val != null) {
+      if (valEl) valEl.textContent = decimals > 0 ? Number(val).toFixed(decimals) : Math.round(val);
+      setMacroBar(barId, val, goal);
+    } else {
+      if (valEl) valEl.textContent = "—";
+      setMacroBar(barId, 0, goal);
+    }
+  };
+  setTrendBarRow("trend-bar-kcal-val", "trend-bar-kcal-goal", "trend-bar-kcal", s.avg_7d_kcal, kcalGoal, 0);
+  setTrendBarRow("trend-bar-protein-val", "trend-bar-protein-goal", "trend-bar-protein", s.avg_7d_protein_g, protGoal, 0);
+  setTrendBarRow("trend-sum-carbs", "trend-goal-carbs", "trend-bar-carbs", s.avg_7d_carbs_g, g.carbs_g_target || 250, 0);
+  setTrendBarRow("trend-sum-fat", "trend-goal-fat", "trend-bar-fat", s.avg_7d_fat_g, g.fat_g_target || 70, 0);
+  setTrendBarRow("trend-sum-fiber", "trend-goal-fiber", "trend-bar-fiber", s.avg_7d_fiber_g, g.fiber_g_target || 30, 1);
+  setTrendBarRow("trend-sum-sugar", "trend-goal-sugar", "trend-bar-sugar", s.avg_7d_sugar_g, g.sugar_g_target || 50, 0);
+  setTrendBarRow("trend-sum-sodium", "trend-goal-sodium", "trend-bar-sodium", s.avg_7d_sodium_mg, g.sodium_mg_target || 2300, 0);
+
   const labels = data.daily.map((d) => d.date.slice(5).split("-").reverse().join("."));
+  const maxIdx = labels.length - 1;
+  ["kcal", "protein", "weight", "water"].forEach((k) => {
+    if (_selectedChartIdx[k] != null && _selectedChartIdx[k] > maxIdx) _selectedChartIdx[k] = null;
+  });
 
   // Calories: Pure Continuous Waveform Signal (No Corporate Bar Charts)
   if (state.charts.kcal) state.charts.kcal.destroy();
@@ -3533,8 +3629,8 @@ function renderAnalytics(data) {
           borderColor: "rgba(244, 63, 94, 0.35)",
           borderWidth: 1.25,
           tension: 0.25,
-          pointRadius: 2.8,
-          pointBackgroundColor: "#ffffff",
+          pointRadius: (ctx) => (_selectedChartIdx.kcal === ctx.dataIndex ? 5 : 2.8),
+          pointBackgroundColor: (ctx) => (_selectedChartIdx.kcal === ctx.dataIndex ? "#f43f5e" : "#ffffff"),
           pointBorderColor: "#f43f5e",
           pointBorderWidth: 1.5,
           pointHoverRadius: 5,
@@ -3582,8 +3678,8 @@ function renderAnalytics(data) {
           borderColor: "rgba(79, 70, 229, 0.32)",
           borderWidth: 1.25,
           tension: 0.25,
-          pointRadius: 2.8,
-          pointBackgroundColor: "#ffffff",
+          pointRadius: (ctx) => (_selectedChartIdx.protein === ctx.dataIndex ? 5 : 2.8),
+          pointBackgroundColor: (ctx) => (_selectedChartIdx.protein === ctx.dataIndex ? "#4f46e5" : "#ffffff"),
           pointBorderColor: "#4f46e5",
           pointBorderWidth: 1.5,
           pointHoverRadius: 5,
@@ -3637,9 +3733,9 @@ function renderAnalytics(data) {
       label: "Weigh-in",
       data: data.daily.map((d) => d.weight_kg),
       borderColor: "#059669",
-      backgroundColor: "#ffffff",
+      backgroundColor: (ctx) => (_selectedChartIdx.weight === ctx.dataIndex ? "#059669" : "#ffffff"),
       borderWidth: 1.8,
-      pointRadius: 3,
+      pointRadius: (ctx) => (_selectedChartIdx.weight === ctx.dataIndex ? 5 : 3),
       pointHoverRadius: 5,
       showLine: false,
     },
@@ -3676,8 +3772,8 @@ function renderAnalytics(data) {
             borderColor: "rgba(14, 165, 233, 0.35)",
             borderWidth: 1.25,
             tension: 0.25,
-            pointRadius: 2.8,
-            pointBackgroundColor: "#ffffff",
+            pointRadius: (ctx) => (_selectedChartIdx.water === ctx.dataIndex ? 5 : 2.8),
+            pointBackgroundColor: (ctx) => (_selectedChartIdx.water === ctx.dataIndex ? "#0ea5e9" : "#ffffff"),
             pointBorderColor: "#0ea5e9",
             pointBorderWidth: 1.5,
             pointHoverRadius: 5,
@@ -3713,6 +3809,14 @@ function renderAnalytics(data) {
     });
   }
 
+  // Sync pinned readouts after chart render (e.g. after theme toggle)
+  updateChartReadout(state.charts.kcal, { key: "kcal", accent: "text-[#ff6b4a]", decimals: 0 }, "kcal");
+  updateChartReadout(state.charts.protein, { key: "protein", accent: "text-indigo-500", decimals: 0 }, "g");
+  updateChartReadout(state.charts.weight, { key: "weight", accent: "text-emerald-600", decimals: 2 }, "kg");
+  if (state.charts.water) {
+    updateChartReadout(state.charts.water, { key: "water", accent: "text-sky-600", decimals: 0 }, "ml");
+  }
+
   // Weekly numbers (inside collapsed details)
   const tbody = document.getElementById("weekly-table-body");
   tbody.innerHTML = [...data.weekly]
@@ -3745,9 +3849,13 @@ function syncThemeIcons() {
 const chartCrosshairPlugin = {
   id: "chartCrosshair",
   afterDatasetsDraw(chart) {
-    const active = chart.tooltip && chart.tooltip.getActiveElements ? chart.tooltip.getActiveElements() : [];
-    if (!active.length) return;
-    const x = active[0].element.x;
+    const key = chart.options._readoutKey;
+    const idx = key ? _selectedChartIdx[key] : null;
+    if (idx == null || idx < 0) return;
+    const meta = chart.getDatasetMeta(0);
+    const el = meta && meta.data ? meta.data[idx] : null;
+    if (!el) return;
+    const x = el.x;
     const { top, bottom } = chart.chartArea;
     const ctx = chart.ctx;
     ctx.save();
@@ -3764,50 +3872,34 @@ const chartCrosshairPlugin = {
 
 function smoothChartOptions(unit, beginAtZero = true, readoutCfg = null) {
   const dark = isDarkTheme();
-  const fmtVal = (v, dec) => (dec > 0 ? Number(v).toFixed(dec) : Math.round(Number(v)));
   return {
+    _readoutKey: readoutCfg ? readoutCfg.key : null,
     responsive: true,
     maintainAspectRatio: false,
     interaction: { mode: "index", intersect: false },
+    onHover(event, elements, chart) {
+      if (chart && chart.canvas) {
+        chart.canvas.style.cursor = elements && elements.length ? "pointer" : "default";
+      }
+    },
+    onClick(event, elements, chart) {
+      if (!readoutCfg) return;
+      if (!elements || !elements.length) {
+        if (_selectedChartIdx[readoutCfg.key] != null) {
+          _selectedChartIdx[readoutCfg.key] = null;
+          updateChartReadout(chart, readoutCfg, unit);
+          chart.update("none");
+        }
+        return;
+      }
+      const idx = elements[0].index;
+      _selectedChartIdx[readoutCfg.key] = _selectedChartIdx[readoutCfg.key] === idx ? null : idx;
+      updateChartReadout(chart, readoutCfg, unit);
+      chart.update("none");
+    },
     plugins: {
       legend: { display: false },
-      tooltip: {
-        enabled: false,
-        external(context) {
-          if (!readoutCfg) return;
-          const legendEl = document.getElementById(`${readoutCfg.key}-chart-legend`);
-          const outEl = document.getElementById(`${readoutCfg.key}-chart-readout`);
-          if (!legendEl || !outEl) return;
-          const { tooltip } = context;
-          if (!tooltip || tooltip.opacity === 0 || !tooltip.dataPoints || !tooltip.dataPoints.length) {
-            outEl.classList.add("hidden");
-            legendEl.classList.remove("hidden");
-            return;
-          }
-          const dateLabel = tooltip.title && tooltip.title[0] ? tooltip.title[0] : "";
-          const pts = tooltip.dataPoints;
-          const primary =
-            pts.find((p) => p.dataset.label === "Daily" || p.dataset.label === "Weigh-in") || pts[0];
-          const avg = pts.find((p) => p.dataset.label === "Rolling avg" || p.dataset.label === "Trend");
-          const unitStr = unit ? ` ${unit}` : "";
-          const parts = [];
-          if (dateLabel) parts.push(`<span class="text-slate-400">${escapeHtml(dateLabel)}</span>`);
-          if (primary && primary.parsed && primary.parsed.y != null) {
-            parts.push(
-              `<span class="font-bold ${readoutCfg.accent}">${fmtVal(primary.parsed.y, readoutCfg.decimals)}${unitStr}</span>`
-            );
-          }
-          if (avg && avg.parsed && avg.parsed.y != null) {
-            const avgLabel = readoutCfg.key === "weight" ? "Trend" : "Avg";
-            parts.push(
-              `<span class="text-slate-400">${avgLabel} ${fmtVal(avg.parsed.y, readoutCfg.decimals)}${unitStr}</span>`
-            );
-          }
-          outEl.innerHTML = parts.join(` <span class="text-slate-300 mx-0.5">·</span> `);
-          legendEl.classList.add("hidden");
-          outEl.classList.remove("hidden");
-        },
-      },
+      tooltip: { enabled: false },
     },
     scales: {
       x: {

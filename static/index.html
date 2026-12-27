@@ -495,20 +495,20 @@
         </div>
       </div>
 
-      <!-- 3 Bold Circular Average Rings (matching Today) -->
-      <div class="card px-4 pt-4 pb-3.5">
-        <div class="grid grid-cols-3 gap-2.5 sm:gap-5 items-start text-center">
+      <!-- 4 Bold Circular Average Rings (matching Today) + Expandable Nutrient Bars -->
+      <div class="card px-4 pt-4 pb-3 space-y-2 lg:p-5 lg:space-y-3.5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5 items-start text-center">
 
-          <!-- 7d Avg Calories Ring -->
+          <!-- Avg Calories Ring -->
           <div class="flex flex-col items-center">
-            <div class="relative w-24 h-24 sm:w-32 sm:h-32">
+            <div class="relative w-24 h-24 sm:w-28 sm:h-28 lg:w-32 lg:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
                 <circle fill="none" stroke="rgba(244,63,94,0.10)" cx="60" cy="60" r="48" stroke-width="7"></circle>
                 <circle id="trend-ring-kcal" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-kcal)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span id="kpi-kcal" class="num-bold text-[20px] sm:text-[26px] text-slate-900 leading-none">—</span>
+                <span id="kpi-kcal" class="num-bold text-[20px] sm:text-[24px] lg:text-[26px] text-slate-900 leading-none">—</span>
                 <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="trend-goal-kcal">2200</span></span>
               </div>
             </div>
@@ -516,16 +516,16 @@
             <div id="trend-diff-kcal" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
           </div>
 
-          <!-- 7d Avg Protein Ring -->
+          <!-- Avg Protein Ring -->
           <div class="flex flex-col items-center">
-            <div class="relative w-24 h-24 sm:w-32 sm:h-32">
+            <div class="relative w-24 h-24 sm:w-28 sm:h-28 lg:w-32 lg:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
                 <circle fill="none" stroke="rgba(79,70,229,0.10)" cx="60" cy="60" r="48" stroke-width="7"></circle>
                 <circle id="trend-ring-protein" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-protein)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span id="kpi-protein" class="num-bold text-[20px] sm:text-[26px] text-slate-900 leading-none">—</span>
+                <span id="kpi-protein" class="num-bold text-[20px] sm:text-[24px] lg:text-[26px] text-slate-900 leading-none">—</span>
                 <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="trend-goal-protein">160</span>g</span>
               </div>
             </div>
@@ -533,16 +533,16 @@
             <div id="trend-diff-protein" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
           </div>
 
-          <!-- 7d Avg Weight Ring -->
+          <!-- Avg Weight Ring -->
           <div class="flex flex-col items-center">
-            <div class="relative w-24 h-24 sm:w-32 sm:h-32">
+            <div class="relative w-24 h-24 sm:w-28 sm:h-28 lg:w-32 lg:h-32">
               <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
                 <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
                 <circle fill="none" stroke="rgba(16,185,129,0.12)" cx="60" cy="60" r="48" stroke-width="7"></circle>
                 <circle id="trend-ring-weight" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-weight)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span id="kpi-weight" class="num-bold text-[20px] sm:text-[26px] text-slate-900 leading-none">—</span>
+                <span id="kpi-weight" class="num-bold text-[20px] sm:text-[24px] lg:text-[26px] text-slate-900 leading-none">—</span>
                 <span id="trend-goal-weight" class="mono-data text-[10px] text-slate-400 mt-1">kg</span>
               </div>
             </div>
@@ -550,6 +550,81 @@
             <div id="kpi-delta" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
           </div>
 
+          <!-- Avg Water Ring -->
+          <div class="flex flex-col items-center">
+            <div class="relative w-24 h-24 sm:w-28 sm:h-28 lg:w-32 lg:h-32">
+              <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
+                <circle class="ring-ticks" cx="60" cy="60" r="56"></circle>
+                <circle fill="none" stroke="rgba(6,182,212,0.12)" cx="60" cy="60" r="48" stroke-width="7"></circle>
+                <circle id="trend-ring-water" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-water)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="kpi-water" class="num-bold text-[20px] sm:text-[24px] lg:text-[26px] text-slate-900 leading-none">—</span>
+                <span class="mono-data text-[10px] text-slate-400 mt-1">/ <span id="trend-goal-water">2.5</span> L</span>
+              </div>
+            </div>
+            <div class="mt-2.5 hud-label">Water</div>
+            <div id="trend-diff-water" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
+          </div>
+
+        </div>
+
+        <!-- Expandable Secondary Nutrient Averages (collapsed by default) -->
+        <div class="pt-0.5 text-center">
+          <button id="toggle-trends-details-btn" type="button" class="text-xs font-semibold text-slate-400 hover:text-slate-700 transition">
+            More details ▾
+          </button>
+          <div id="more-trend-nutrients" class="hidden mt-2.5 pt-3 border-t border-slate-100 text-left space-y-2.5">
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="font-medium text-slate-600">KCAL</span>
+                <span class="font-semibold text-slate-900"><span id="trend-bar-kcal-val">—</span> <span class="font-normal text-slate-400">/ <span id="trend-bar-kcal-goal">2200</span></span></span>
+              </div>
+              <div class="macro-bar-track"><div id="trend-bar-kcal" class="macro-bar-fill bg-gradient-to-r from-rose-500 to-orange-400" style="width: 0%"></div></div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="font-medium text-slate-600">Protein</span>
+                <span class="font-semibold text-slate-900"><span id="trend-bar-protein-val">—</span> <span class="font-normal text-slate-400">/ <span id="trend-bar-protein-goal">160</span> g</span></span>
+              </div>
+              <div class="macro-bar-track"><div id="trend-bar-protein" class="macro-bar-fill bg-gradient-to-r from-indigo-600 to-cyan-500" style="width: 0%"></div></div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="font-medium text-slate-600">Carbs</span>
+                <span class="font-semibold text-slate-900"><span id="trend-sum-carbs">—</span> <span class="font-normal text-slate-400">/ <span id="trend-goal-carbs">250</span> g</span></span>
+              </div>
+              <div class="macro-bar-track"><div id="trend-bar-carbs" class="macro-bar-fill bg-gradient-to-r from-amber-500 to-yellow-400" style="width: 0%"></div></div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="font-medium text-slate-600">Fat</span>
+                <span class="font-semibold text-slate-900"><span id="trend-sum-fat">—</span> <span class="font-normal text-slate-400">/ <span id="trend-goal-fat">70</span> g</span></span>
+              </div>
+              <div class="macro-bar-track"><div id="trend-bar-fat" class="macro-bar-fill bg-gradient-to-r from-pink-500 to-rose-400" style="width: 0%"></div></div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="font-medium text-slate-600">Fiber</span>
+                <span class="font-semibold text-slate-900"><span id="trend-sum-fiber">—</span> <span class="font-normal text-slate-400">/ <span id="trend-goal-fiber">30</span> g</span></span>
+              </div>
+              <div class="macro-bar-track"><div id="trend-bar-fiber" class="macro-bar-fill bg-gradient-to-r from-green-500 to-lime-400" style="width: 0%"></div></div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="font-medium text-slate-600">Sugar</span>
+                <span class="font-semibold text-slate-900"><span id="trend-sum-sugar">—</span> <span class="font-normal text-slate-400">/ <span id="trend-goal-sugar">50</span> g</span></span>
+              </div>
+              <div class="macro-bar-track"><div id="trend-bar-sugar" class="macro-bar-fill bg-gradient-to-r from-violet-500 to-purple-400" style="width: 0%"></div></div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                <span class="font-medium text-slate-600">Sodium</span>
+                <span class="font-semibold text-slate-900"><span id="trend-sum-sodium">—</span> <span class="font-normal text-slate-400">/ <span id="trend-goal-sodium">2300</span> mg</span></span>
+              </div>
+              <div class="macro-bar-track"><div id="trend-bar-sodium" class="macro-bar-fill bg-gradient-to-r from-cyan-500 to-sky-400" style="width: 0%"></div></div>
+            </div>
+          </div>
         </div>
       </div>
 

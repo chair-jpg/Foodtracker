@@ -132,6 +132,11 @@ def test_meal_template_and_analytics(client: TestClient):
     assert today.isoformat() not in dates
     assert dates[-1] == (today - timedelta(days=1)).isoformat()
     assert analytics["summary"]["avg_7d_kcal"] > 0
+    assert analytics["summary"]["avg_7d_carbs_g"] is not None
+    assert analytics["summary"]["avg_7d_fat_g"] is not None
+    assert analytics["summary"]["avg_7d_fiber_g"] is not None
+    assert analytics["summary"]["avg_7d_sugar_g"] is not None
+    assert analytics["summary"]["avg_7d_sodium_mg"] is not None
     assert analytics["summary"]["avg_7d_weight_kg"] is not None
     assert analytics["summary"]["avg_7d_water_ml"] == 2375
 

@@ -709,6 +709,8 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
             func.sum(FoodLog.carbs_g).label("carbs_g"),
             func.sum(FoodLog.fat_g).label("fat_g"),
             func.sum(FoodLog.fiber_g).label("fiber_g"),
+            func.sum(FoodLog.sugar_g).label("sugar_g"),
+            func.sum(FoodLog.sodium_mg).label("sodium_mg"),
         )
         .filter(FoodLog.log_date >= query_start, FoodLog.log_date <= end_str)
         .group_by(FoodLog.log_date)
@@ -721,6 +723,8 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
             "carbs_g": round(float(r.carbs_g or 0), 1),
             "fat_g": round(float(r.fat_g or 0), 1),
             "fiber_g": round(float(r.fiber_g or 0), 1),
+            "sugar_g": round(float(r.sugar_g or 0), 1),
+            "sodium_mg": round(float(r.sodium_mg or 0), 1),
         }
         for r in log_rows
     }
@@ -768,6 +772,8 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
                 "carbs_g": day_nutr["carbs_g"] if day_nutr else None,
                 "fat_g": day_nutr["fat_g"] if day_nutr else None,
                 "fiber_g": day_nutr["fiber_g"] if day_nutr else None,
+                "sugar_g": day_nutr["sugar_g"] if day_nutr else None,
+                "sodium_mg": day_nutr["sodium_mg"] if day_nutr else None,
                 "kcal_7d_avg": round(sum(kcal_vals) / len(kcal_vals), 1) if kcal_vals else None,
                 "protein_7d_avg": round(sum(prot_vals) / len(prot_vals), 1) if prot_vals else None,
                 "weight_kg": weight_by_day.get(ds),
@@ -812,6 +818,11 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
     goals = db.get(GoalSettings, 1)
     period_kcal = [r["kcal"] for r in daily_series if r["kcal"] is not None]
     period_prot = [r["protein_g"] for r in daily_series if r["protein_g"] is not None]
+    period_carbs = [r["carbs_g"] for r in daily_series if r["carbs_g"] is not None]
+    period_fat = [r["fat_g"] for r in daily_series if r["fat_g"] is not None]
+    period_fiber = [r["fiber_g"] for r in daily_series if r["fiber_g"] is not None]
+    period_sugar = [r["sugar_g"] for r in daily_series if r["sugar_g"] is not None]
+    period_sodium = [r["sodium_mg"] for r in daily_series if r["sodium_mg"] is not None]
     period_weight = [r["weight_kg"] for r in daily_series if r["weight_kg"] is not None]
     period_water = [r["water_ml"] for r in daily_series if r["water_ml"] is not None]
 
@@ -827,6 +838,11 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
         "summary": {
             "avg_7d_kcal": round(sum(period_kcal) / len(period_kcal), 0) if period_kcal else None,
             "avg_7d_protein_g": round(sum(period_prot) / len(period_prot), 1) if period_prot else None,
+            "avg_7d_carbs_g": round(sum(period_carbs) / len(period_carbs), 1) if period_carbs else None,
+            "avg_7d_fat_g": round(sum(period_fat) / len(period_fat), 1) if period_fat else None,
+            "avg_7d_fiber_g": round(sum(period_fiber) / len(period_fiber), 1) if period_fiber else None,
+            "avg_7d_sugar_g": round(sum(period_sugar) / len(period_sugar), 1) if period_sugar else None,
+            "avg_7d_sodium_mg": round(sum(period_sodium) / len(period_sodium), 0) if period_sodium else None,
             "avg_7d_weight_kg": round(sum(period_weight) / len(period_weight), 2) if period_weight else None,
             "weight_delta_7d_kg": weight_delta,
             "avg_7d_water_ml": round(sum(period_water) / len(period_water)) if period_water else None,

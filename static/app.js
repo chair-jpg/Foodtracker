@@ -3610,6 +3610,62 @@ function renderAnalytics(data) {
   setTrendBarRow("trend-sum-sugar", "trend-goal-sugar", "trend-bar-sugar", s.avg_7d_sugar_g, g.sugar_g_target || 50, 0);
   setTrendBarRow("trend-sum-sodium", "trend-goal-sodium", "trend-bar-sodium", s.avg_7d_sodium_mg, g.sodium_mg_target || 2300, 0);
 
+  // Energy Balance & Baseline Calories
+  const eb = data.energy_balance;
+  const ebMetaEl = document.getElementById("eb-meta");
+  const ebEmptyEl = document.getElementById("eb-empty");
+  const ebContentEl = document.getElementById("eb-content");
+  if (eb && ebMetaEl && ebEmptyEl && ebContentEl) {
+    ebMetaEl.textContent = `${data.days}d · ${eb.food_days} food days · ${eb.weigh_ins} weigh-ins`;
+    if (!eb.sufficient_data) {
+      ebEmptyEl.classList.remove("hidden");
+      ebContentEl.classList.add("hidden");
+    } else {
+      ebEmptyEl.classList.add("hidden");
+      ebContentEl.classList.remove("hidden");
+      document.getElementById("eb-tdee").textContent = eb.estimated_tdee_kcal;
+      const rateMoEl = document.getElementById("eb-rate-mo");
+      const rateSign = eb.monthly_rate_kg > 0 ? "+" : "";
+      rateMoEl.textContent = `${rateSign}${eb.monthly_rate_kg.toFixed(2)} kg`;
+      rateMoEl.className = `num-bold text-lg sm:text-xl mt-1 tabular-nums ${
+        Math.abs(eb.monthly_rate_kg) < 0.1
+          ? "text-slate-900"
+          : eb.monthly_rate_kg > 0
+            ? "text-emerald-600"
+            : "text-amber-600"
+      }`;
+      const wkSign = eb.weekly_rate_kg > 0 ? "+" : "";
+      document.getElementById("eb-rate-wk").textContent = `${wkSign}${eb.weekly_rate_kg.toFixed(2)} kg / wk`;
+
+      const balEl = document.getElementById("eb-balance");
+      const balSign = eb.daily_balance_kcal > 0 ? "+" : "";
+      balEl.textContent = `${balSign}${eb.daily_balance_kcal} kcal`;
+      balEl.className = `num-bold text-lg sm:text-xl mt-1 tabular-nums ${
+        Math.abs(eb.daily_balance_kcal) < 40
+          ? "text-slate-900"
+          : eb.daily_balance_kcal > 0
+            ? "text-emerald-600"
+            : "text-amber-600"
+      }`;
+      document.getElementById("eb-balance-sub").textContent =
+        Math.abs(eb.daily_balance_kcal) < 40 ? "near baseline" : eb.daily_balance_kcal > 0 ? "daily surplus" : "daily deficit";
+
+      document.getElementById("eb-target-maintain").textContent = `${eb.target_maintain_kcal} kcal`;
+      document.getElementById("eb-target-gain-05").textContent = `${eb.target_gain_0_5_kcal} (+${eb.surplus_0_5_kcal})`;
+      document.getElementById("eb-target-gain-10").textContent = `${eb.target_gain_1_0_kcal} (+${eb.surplus_1_0_kcal})`;
+
+      const hintEl = document.getElementById("eb-hint");
+      if (hintEl) {
+        if (data.days < 14 || eb.weigh_ins < 5) {
+          hintEl.textContent = "Tip: 14–30d+ with regular weigh-ins gives a steadier baseline.";
+          hintEl.classList.remove("hidden");
+        } else {
+          hintEl.classList.add("hidden");
+        }
+      }
+    }
+  }
+
   const labels = data.daily.map((d) => d.date.slice(5).split("-").reverse().join("."));
   const maxIdx = labels.length - 1;
   ["kcal", "protein", "weight", "water"].forEach((k) => {

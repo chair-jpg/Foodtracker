@@ -121,7 +121,7 @@ def test_meal_template_and_analytics(client: TestClient):
         d = (today - timedelta(days=offset)).isoformat()
         res = client.post(f"/api/meals/{mid}/log", json={"log_date": d, "meal_type": "breakfast"})
         assert res.status_code == 200
-        w_res = client.post("/api/weights", json={"log_date": d, "weight_kg": 80.0 - offset * 0.2})
+        w_res = client.post("/api/weights", json={"log_date": d, "weight_kg": 80.0 - offset * 0.01})
         assert w_res.status_code == 200
         wa_res = client.post("/api/water", json={"log_date": d, "amount_ml": 2000 + offset * 250})
         assert wa_res.status_code == 200
@@ -139,6 +139,21 @@ def test_meal_template_and_analytics(client: TestClient):
     assert analytics["summary"]["avg_7d_sodium_mg"] is not None
     assert analytics["summary"]["avg_7d_weight_kg"] is not None
     assert analytics["summary"]["avg_7d_water_ml"] == 2375
+    assert analytics["energy_balance"]["sufficient_data"] is False
+
+    # Log 6 more historical days (total 8 past days) so energy_balance has enough span & weigh-ins
+    for offset in range(3, 9):
+        d = (today - timedelta(days=offset)).isoformat()
+        client.post(f"/api/meals/{mid}/log", json={"log_date": d, "meal_type": "breakfast"})
+        client.post("/api/weights", json={"log_date": d, "weight_kg": 80.0 - offset * 0.01})
+
+    analytics_full = client.get("/api/analytics?days=14").json()
+    eb = analytics_full["energy_balance"]
+    assert eb["sufficient_data"] is True
+    assert eb["estimated_tdee_kcal"] > 0
+    assert eb["monthly_rate_kg"] > 0
+    assert eb["target_gain_0_5_kcal"] > eb["target_maintain_kcal"]
+    assert eb["target_gain_1_0_kcal"] > eb["target_gain_0_5_kcal"]
 
 
 def test_gemini_parser_uses_exact_library_macros(client: TestClient):

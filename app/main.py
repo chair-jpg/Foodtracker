@@ -693,6 +693,53 @@ def update_goals(payload: GoalSettingsSchema, db: Session = Depends(get_db)):
 
 
 # ---------- Analytics & Curves ----------
+def _compute_energy_balance(daily_series: list[dict[str, Any]]) -> dict[str, Any]:
+    """Estimate maintenance (TDEE) and monthly weight rate via linear regression on weigh-ins."""
+    weight_points = [(idx, float(r["weight_kg"])) for idx, r in enumerate(daily_series) if r["weight_kg"] is not None]
+    all_kcal = [float(r["kcal"]) for r in daily_series if r["kcal"] is not None]
+    # Exclude partial/empty days (< 400 kcal) when fuller days exist so incomplete logs don't skew TDEE down
+    full_kcal = [k for k in all_kcal if k >= 400] or all_kcal
+    span_days = (weight_points[-1][0] - weight_points[0][0] + 1) if len(weight_points) >= 2 else 0
+
+    if len(weight_points) < 3 or span_days < 5 or len(full_kcal) < 3:
+        return {
+            "sufficient_data": False,
+            "food_days": len(full_kcal),
+            "weigh_ins": len(weight_points),
+            "span_days": span_days,
+        }
+
+    n_w = len(weight_points)
+    mean_x = sum(x for x, _ in weight_points) / n_w
+    mean_y = sum(y for _, y in weight_points) / n_w
+    denom = sum((x - mean_x) ** 2 for x, _ in weight_points)
+    slope_kg_per_day = sum((x - mean_x) * (y - mean_y) for x, y in weight_points) / denom if denom > 0 else 0.0
+
+    kcal_per_kg = 7700.0
+    avg_intake_kcal = sum(full_kcal) / len(full_kcal)
+    daily_balance_kcal = slope_kg_per_day * kcal_per_kg
+    estimated_tdee = avg_intake_kcal - daily_balance_kcal
+    surplus_0_5 = round(0.5 * kcal_per_kg / 30.0)
+    surplus_1_0 = round(1.0 * kcal_per_kg / 30.0)
+
+    return {
+        "sufficient_data": True,
+        "food_days": len(full_kcal),
+        "weigh_ins": n_w,
+        "span_days": span_days,
+        "avg_intake_kcal": round(avg_intake_kcal),
+        "estimated_tdee_kcal": round(estimated_tdee),
+        "daily_balance_kcal": round(daily_balance_kcal),
+        "monthly_rate_kg": round(slope_kg_per_day * 30.0, 2),
+        "weekly_rate_kg": round(slope_kg_per_day * 7.0, 2),
+        "target_maintain_kcal": round(estimated_tdee),
+        "target_gain_0_5_kcal": round(estimated_tdee + surplus_0_5),
+        "target_gain_1_0_kcal": round(estimated_tdee + surplus_1_0),
+        "surplus_0_5_kcal": surplus_0_5,
+        "surplus_1_0_kcal": surplus_1_0,
+    }
+
+
 @app.get("/api/analytics")
 def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Depends(get_db)):
     end_date = date.today() - timedelta(days=1)
@@ -848,6 +895,7 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
             "avg_7d_water_ml": round(sum(period_water) / len(period_water)) if period_water else None,
         },
         "goals": GoalSettingsSchema.model_validate(goals).model_dump() if goals else None,
+        "energy_balance": _compute_energy_balance(daily_series),
     }
 
 

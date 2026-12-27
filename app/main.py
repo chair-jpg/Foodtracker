@@ -695,11 +695,11 @@ def update_goals(payload: GoalSettingsSchema, db: Session = Depends(get_db)):
 # ---------- Analytics & Curves ----------
 @app.get("/api/analytics")
 def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Depends(get_db)):
-    today = date.today()
-    start_date = today - timedelta(days=days - 1)
+    end_date = date.today() - timedelta(days=1)
+    start_date = end_date - timedelta(days=days - 1)
     # Fetch extra 6 days before start_date so 7-day rolling averages are accurate from day 1
     query_start = (start_date - timedelta(days=6)).isoformat()
-    end_str = today.isoformat()
+    end_str = end_date.isoformat()
 
     log_rows = (
         db.query(

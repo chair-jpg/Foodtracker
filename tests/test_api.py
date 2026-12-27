@@ -126,6 +126,9 @@ def test_meal_template_and_analytics(client: TestClient):
 
     analytics = client.get("/api/analytics?days=14").json()
     assert len(analytics["daily"]) == 14
+    dates = [r["date"] for r in analytics["daily"]]
+    assert today.isoformat() not in dates
+    assert dates[-1] == (today - timedelta(days=1)).isoformat()
     assert analytics["summary"]["avg_7d_kcal"] > 0
     assert analytics["summary"]["avg_7d_weight_kg"] is not None
 

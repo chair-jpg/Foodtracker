@@ -5,7 +5,7 @@ Personal Cronometer-style nutrition, calorie, macro, and weight tracker powered 
 ## Features
 - **Voice / Dictation AI Logger**: Speak or type naturally (English or German) — Gemini matches your **Personal Food Library** and **Saved Meal Templates** first (recomputing exact macros server-side) and estimates unknown items with a 1-click *"Save to My Foods"* option.
 - **Personal Food Library & Meal Templates**: Per-100g nutrition database (Calories, Protein, Carbs, Fat, Fiber, Sugar, Sodium + `Salz g → Natrium mg` converter), Gemini autofill helper, favorites, and reusable multi-ingredient meals.
-- **Daily Dashboard & Goals**: Calorie & macro progress bars, fiber/sugar/sodium/water tracking with quick `+300 / +500 ml` buttons.
+- **Daily Dashboard & Goals**: Calorie & macro progress bars, fiber/sugar/sodium/water tracking with quick `+300 / +450 ml` buttons.
 - **Weight & Trend Curves**: Daily weigh-ins (`kg`) with smoothed **7-day rolling averages**, daily/weekly calorie & protein curves, and ISO weekly average tables.
 - **Mobile-First PWA**: Installable to your phone's home screen with optional single-user passphrase protection (`APP_PASSWORD`).
 

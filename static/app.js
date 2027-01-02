@@ -3456,40 +3456,60 @@ function renderEnergyBalance(eb, days) {
   document.getElementById("eb-tdee").textContent = eb.estimated_tdee_kcal;
   setRing("eb-ring-tdee", 100, 100, "url(#grad-protein)");
 
-  // Ring 2: You Ate vs Baseline
-  document.getElementById("eb-intake").textContent = eb.avg_intake_kcal;
-  document.getElementById("eb-intake-base").textContent = eb.estimated_tdee_kcal;
-  setRing("eb-ring-intake", eb.avg_intake_kcal, Math.max(1, eb.estimated_tdee_kcal), "url(#grad-kcal)", "url(#grad-kcal-over)");
-
+  // Ring 2: Daily Balance (Surplus / Deficit vs Baseline for selected period)
+  const balValEl = document.getElementById("eb-balance-val");
+  const balLblEl = document.getElementById("eb-balance-label");
   const balEl = document.getElementById("eb-balance");
-  const absBal = Math.abs(eb.daily_balance_kcal);
+  const bal = eb.daily_balance_kcal || 0;
+  const absBal = Math.abs(bal);
+  const balSign = bal > 0 ? "+" : "";
+  if (balValEl) balValEl.textContent = absBal < 10 ? "0" : `${balSign}${bal}`;
+  setRing("eb-ring-intake", Math.min(100, Math.max(10, (absBal / 600) * 100)), 100, "url(#grad-kcal)");
+
+  const expMo = eb.expected_monthly_rate_kg ?? 0;
+  const expSign = expMo > 0 ? "+" : "";
   if (absBal < 40) {
+    if (balLblEl) balLblEl.textContent = "Balance";
     balEl.textContent = "on base";
     balEl.className = "text-xs font-semibold text-slate-500 mt-0.5";
-  } else if (eb.daily_balance_kcal > 0) {
-    balEl.textContent = `+${absBal} above`;
+  } else if (bal > 0) {
+    if (balLblEl) balLblEl.textContent = "Surplus";
+    balEl.textContent = `≈ ${expSign}${expMo.toFixed(2)} / mo`;
     balEl.className = "text-xs font-semibold text-emerald-600 mt-0.5";
   } else {
-    balEl.textContent = `${absBal} below`;
+    if (balLblEl) balLblEl.textContent = "Deficit";
+    balEl.textContent = `≈ ${expMo.toFixed(2)} / mo`;
     balEl.className = "text-xs font-semibold text-amber-600 mt-0.5";
   }
 
-  // Ring 3: Scale Rate
-  const rateMoEl = document.getElementById("eb-rate-mo");
-  const rateSign = eb.monthly_rate_kg > 0 ? "+" : "";
-  rateMoEl.textContent = `${rateSign}${eb.monthly_rate_kg.toFixed(2)}`;
-  setRing("eb-ring-rate", Math.min(100, Math.max(12, Math.abs(eb.monthly_rate_kg) * 100)), 100, "url(#grad-weight)");
-
-  const rateWkEl = document.getElementById("eb-rate-wk");
-  const wkSign = eb.weekly_rate_kg > 0 ? "+" : "";
-  rateWkEl.textContent = `${wkSign}${eb.weekly_rate_kg.toFixed(2)} / wk`;
-  rateWkEl.className = `text-xs font-semibold mt-0.5 ${
-    Math.abs(eb.monthly_rate_kg) < 0.08
-      ? "text-slate-400"
-      : eb.monthly_rate_kg > 0
-        ? "text-emerald-600"
-        : "text-amber-600"
-  }`;
+  // Ring 3: Period Trend Weight Change (responds to 7d/14d/30d/90d/180d)
+  const wDeltaEl = document.getElementById("eb-weight-delta");
+  const wSubEl = document.getElementById("eb-rate-mo-sub");
+  if (eb.period_weight_change_kg != null) {
+    const dKg = eb.period_weight_change_kg;
+    const dSign = dKg > 0 ? "+" : "";
+    if (wDeltaEl) wDeltaEl.textContent = `${dSign}${dKg.toFixed(2)}`;
+    const pMo = eb.period_monthly_rate_kg ?? 0;
+    const pSign = pMo > 0 ? "+" : "";
+    setRing("eb-ring-rate", Math.min(100, Math.max(12, Math.abs(pMo) * 100)), 100, "url(#grad-weight)");
+    if (wSubEl) {
+      wSubEl.textContent = `${pSign}${pMo.toFixed(2)} / mo`;
+      wSubEl.className = `text-xs font-semibold mt-0.5 ${
+        Math.abs(pMo) < 0.08
+          ? "text-slate-400"
+          : pMo > 0
+            ? "text-emerald-600"
+            : "text-amber-600"
+      }`;
+    }
+  } else {
+    if (wDeltaEl) wDeltaEl.textContent = "—";
+    setRing("eb-ring-rate", 0, 100, "url(#grad-weight)");
+    if (wSubEl) {
+      wSubEl.textContent = "No weigh-in";
+      wSubEl.className = "text-xs font-semibold text-slate-400 mt-0.5";
+    }
+  }
 
   renderEnergyBalanceGoalAnswer();
 

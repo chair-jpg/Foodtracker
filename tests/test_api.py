@@ -693,5 +693,46 @@ def test_energy_balance_stops_at_food_logging_gap():
     assert 2100 <= eb["estimated_tdee_kcal"] <= 2500
 
 
+def test_energy_balance_period_trend_weight_changes_by_range():
+    from app.main import _compute_energy_balance
+
+    end_d = date(2027, 1, 1)
+    nutrition = {
+        (end_d - timedelta(days=i)).isoformat(): {"kcal": 2400.0}
+        for i in range(30)
+    }
+    weights = {
+        "2026-07-09": 62.76,
+        "2026-08-06": 62.96,
+        "2026-09-03": 63.68,
+        "2026-10-08": 63.88,
+        "2026-11-26": 64.50,
+        "2026-12-03": 64.45,
+        "2026-12-10": 63.00,  # outlier dip
+        "2026-12-17": 64.88,
+        "2026-12-19": 64.00,
+        "2026-12-22": 65.00,
+        "2026-12-25": 64.75,
+    }
+
+    eb7 = _compute_energy_balance(nutrition, weights, end_d, display_days=7)
+    eb14 = _compute_energy_balance(nutrition, weights, end_d, display_days=14)
+    eb30 = _compute_energy_balance(nutrition, weights, end_d, display_days=30)
+    eb90 = _compute_energy_balance(nutrition, weights, end_d, display_days=90)
+    eb180 = _compute_energy_balance(nutrition, weights, end_d, display_days=180)
+
+    # No weigh-in in last 7d (Dec 26..Jan 1) -> None instead of fake 0 or bogus spike
+    assert eb7["period_weight_change_kg"] is None
+    assert eb7["period_weigh_ins"] == 0
+    # Longer windows reflect cumulative trend gain smoothly
+    assert eb14["period_weight_change_kg"] is not None
+    assert eb30["period_weight_change_kg"] is not None
+    assert eb90["period_weight_change_kg"] > eb30["period_weight_change_kg"]
+    assert eb180["period_weight_change_kg"] > eb90["period_weight_change_kg"]
+    assert 1.3 <= eb180["period_weight_change_kg"] <= 2.2
+    assert eb14["expected_monthly_rate_kg"] == round(eb14["daily_balance_kcal"] * 30.0 / 7700.0, 2)
+
+
+
 
 

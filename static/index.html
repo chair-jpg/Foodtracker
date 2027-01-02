@@ -664,7 +664,7 @@
               <div class="text-xs font-semibold text-slate-400 mt-0.5">maintain</div>
             </div>
 
-            <!-- You Ate vs Baseline Ring -->
+            <!-- Daily Balance vs Baseline Ring -->
             <div class="flex flex-col items-center">
               <div class="relative w-20 h-20 sm:w-24 sm:h-24">
                 <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
@@ -673,15 +673,15 @@
                   <circle id="eb-ring-intake" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-kcal)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center">
-                  <span id="eb-intake" class="num-bold text-[18px] sm:text-[22px] text-slate-900 leading-none">—</span>
-                  <span class="mono-data text-[10px] text-slate-400 mt-0.5">/ <span id="eb-intake-base">—</span></span>
+                  <span id="eb-balance-val" class="num-bold text-[18px] sm:text-[22px] text-slate-900 leading-none">—</span>
+                  <span class="mono-data text-[10px] text-slate-400 mt-0.5">kcal/d</span>
                 </div>
               </div>
-              <div class="mt-2 hud-label">You Ate</div>
+              <div id="eb-balance-label" class="mt-2 hud-label">Balance</div>
               <div id="eb-balance" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
             </div>
 
-            <!-- Scale Change Ring -->
+            <!-- Period Weight Change Ring -->
             <div class="flex flex-col items-center">
               <div class="relative w-20 h-20 sm:w-24 sm:h-24">
                 <svg class="ring-svg w-full h-full" viewBox="0 0 120 120">
@@ -690,12 +690,12 @@
                   <circle id="eb-ring-rate" class="ring-progress" cx="60" cy="60" r="48" stroke="url(#grad-weight)" stroke-width="7" stroke-dasharray="301.59" stroke-dashoffset="301.59"></circle>
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center">
-                  <span id="eb-rate-mo" class="num-bold text-[18px] sm:text-[22px] text-slate-900 leading-none">—</span>
-                  <span class="mono-data text-[10px] text-slate-400 mt-0.5">kg/mo</span>
+                  <span id="eb-weight-delta" class="num-bold text-[18px] sm:text-[22px] text-slate-900 leading-none">—</span>
+                  <span class="mono-data text-[10px] text-slate-400 mt-0.5">kg</span>
                 </div>
               </div>
-              <div class="mt-2 hud-label">Scale</div>
-              <div id="eb-rate-wk" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
+              <div id="eb-weight-label" class="mt-2 hud-label">Weight</div>
+              <div id="eb-rate-mo-sub" class="text-xs font-semibold text-slate-400 mt-0.5">—</div>
             </div>
 
           </div>

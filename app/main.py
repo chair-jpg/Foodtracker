@@ -719,6 +719,80 @@ def update_goals(payload: GoalSettingsSchema, db: Session = Depends(get_db)):
 
 
 # ---------- Analytics & Curves ----------
+def _compute_period_trend_weight_change(
+    weight_by_day: dict[str, float],
+    end_date: date,
+    display_days: int,
+    half_life_days: float = 7.0,
+    max_step_kg: float = 0.7,
+) -> dict[str, Any]:
+    """Compute outlier-clamped continuous EWMA trend weight change over the selected display window."""
+    sorted_w = sorted(
+        (date.fromisoformat(ds), float(v))
+        for ds, v in weight_by_day.items()
+        if ds <= end_date.isoformat()
+    )
+    if len(sorted_w) < 2:
+        return {
+            "period_weight_change_kg": None,
+            "period_monthly_rate_kg": None,
+            "period_weigh_ins": len(sorted_w),
+        }
+
+    period_start = end_date - timedelta(days=display_days - 1)
+    period_weigh_ins = sum(1 for d, _ in sorted_w if period_start <= d <= end_date)
+    if period_weigh_ins == 0:
+        return {
+            "period_weight_change_kg": None,
+            "period_monthly_rate_kg": None,
+            "period_weigh_ins": 0,
+        }
+
+    tau = half_life_days / math.log(2.0)
+    t_dates: list[date] = []
+    t_vals: list[float] = []
+    t_val = sorted_w[0][1]
+    prev_d = sorted_w[0][0]
+    for d, w in sorted_w:
+        dt = max(1, (d - prev_d).days)
+        alpha = 1.0 - math.exp(-dt / tau)
+        diff = max(-max_step_kg, min(max_step_kg, w - t_val))
+        t_val = t_val + alpha * diff
+        t_dates.append(d)
+        t_vals.append(t_val)
+        prev_d = d
+
+    def _interp_trend(target: date) -> float:
+        if target <= t_dates[0]:
+            return t_vals[0]
+        if target >= t_dates[-1]:
+            return t_vals[-1]
+        for idx in range(len(t_dates) - 1):
+            if t_dates[idx] <= target <= t_dates[idx + 1]:
+                span = (t_dates[idx + 1] - t_dates[idx]).days
+                frac = (target - t_dates[idx]).days / span if span > 0 else 0.0
+                return t_vals[idx] * (1.0 - frac) + t_vals[idx + 1] * frac
+        return t_vals[-1]
+
+    anchor_start = max(end_date - timedelta(days=display_days), t_dates[0])
+    anchor_end = min(end_date, t_dates[-1])
+    eff_days = (anchor_end - anchor_start).days
+    if eff_days < 1:
+        return {
+            "period_weight_change_kg": None,
+            "period_monthly_rate_kg": None,
+            "period_weigh_ins": period_weigh_ins,
+        }
+
+    delta = _interp_trend(anchor_end) - _interp_trend(anchor_start)
+    rate_mo = (delta / eff_days) * 30.0
+    return {
+        "period_weight_change_kg": round(delta, 2),
+        "period_monthly_rate_kg": round(rate_mo, 2),
+        "period_weigh_ins": period_weigh_ins,
+    }
+
+
 def _compute_energy_balance(
     nutrition_by_day: dict[str, dict[str, float]],
     weight_by_day: dict[str, float],
@@ -902,6 +976,8 @@ def _compute_energy_balance(
     surplus_1_0 = round(1.0 * kcal_per_kg / 30.0)
     confidence = "high" if denom >= 400 else ("medium" if denom >= 120 else "low")
     baseline_days = (end_date - streak_start).days + 1
+    expected_monthly_rate_kg = round(round(daily_balance_kcal) * 30.0 / kcal_per_kg, 2)
+    period_trend = _compute_period_trend_weight_change(weight_by_day, end_date, display_days)
 
     return {
         "sufficient_data": True,
@@ -914,8 +990,12 @@ def _compute_energy_balance(
         "avg_intake_kcal": round(avg_intake_kcal),
         "estimated_tdee_kcal": round(estimated_tdee),
         "daily_balance_kcal": round(daily_balance_kcal),
+        "expected_monthly_rate_kg": expected_monthly_rate_kg,
         "monthly_rate_kg": round(slope_kg_per_day * 30.0, 2),
         "weekly_rate_kg": round(slope_kg_per_day * 7.0, 2),
+        "period_weight_change_kg": period_trend["period_weight_change_kg"],
+        "period_monthly_rate_kg": period_trend["period_monthly_rate_kg"],
+        "period_weigh_ins": period_trend["period_weigh_ins"],
         "target_maintain_kcal": round(estimated_tdee),
         "target_gain_0_5_kcal": round(estimated_tdee + surplus_0_5),
         "target_gain_1_0_kcal": round(estimated_tdee + surplus_1_0),
@@ -962,7 +1042,7 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
 
     weight_rows = (
         db.query(WeightLog)
-        .filter(WeightLog.log_date >= query_start, WeightLog.log_date <= end_str)
+        .filter(WeightLog.log_date <= end_str)
         .order_by(WeightLog.log_date.asc())
         .all()
     )

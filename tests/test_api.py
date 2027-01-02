@@ -616,4 +616,82 @@ def test_migrate_water_250_to_300_only_recent_250ml():
         db.close()
 
 
+def test_energy_balance_decoupled_and_outlier_resistant():
+    from app.main import _compute_energy_balance
+
+    end_d = date(2027, 1, 1)
+    nutrition = {
+        (end_d - timedelta(days=i)).isoformat(): {"kcal": 2280.0}
+        for i in range(30)
+    }
+    weights = {
+        "2026-12-03": 64.45,
+        "2026-12-10": 63.00,  # single dehydration outlier dip
+        "2026-12-15": 64.45,
+        "2026-12-17": 64.88,
+        "2026-12-19": 64.00,
+        "2026-12-22": 65.00,
+        "2026-12-25": 64.75,
+    }
+
+    eb7 = _compute_energy_balance(nutrition, weights, end_d, display_days=7)
+    eb14 = _compute_energy_balance(nutrition, weights, end_d, display_days=14)
+    eb30 = _compute_energy_balance(nutrition, weights, end_d, display_days=30)
+
+    assert eb7["sufficient_data"] is True
+    assert eb14["sufficient_data"] is True
+    assert eb30["sufficient_data"] is True
+    # Baseline must not collapse on 7d/14d and should remain consistent across tabs
+    assert eb7["estimated_tdee_kcal"] == eb14["estimated_tdee_kcal"] == eb30["estimated_tdee_kcal"]
+    assert 2050 <= eb14["estimated_tdee_kcal"] <= 2400
+    assert -1.0 <= eb14["monthly_rate_kg"] <= 1.0
+
+
+def test_energy_balance_sparse_cut_shrinks_toward_tdee_prior():
+    from app.main import _compute_energy_balance
+
+    end_d = date(2027, 2, 10)
+    nutrition = {
+        (end_d - timedelta(days=i)).isoformat(): {"kcal": 1700.0}
+        for i in range(10)
+    }
+    weights = {
+        "2027-02-01": 65.0,
+        "2027-02-04": 65.2,
+        "2027-02-07": 64.9,
+    }
+
+    eb = _compute_energy_balance(nutrition, weights, end_d, display_days=14)
+    assert eb["sufficient_data"] is True
+    # Should stay anchored near physiological prior (~2200), not collapse toward 1700 intake
+    assert eb["estimated_tdee_kcal"] > 2000
+    assert eb["daily_balance_kcal"] < -300
+
+
+def test_energy_balance_stops_at_food_logging_gap():
+    from app.main import _compute_energy_balance
+
+    end_d = date(2027, 1, 1)
+    # Active food streak: last 14 days only; 25-day food-logging gap before that
+    nutrition = {
+        (end_d - timedelta(days=i)).isoformat(): {"kcal": 2400.0}
+        for i in range(14)
+    }
+    weights = {
+        # Weigh-ins during unlogged gap (should be excluded)
+        (end_d - timedelta(days=40)).isoformat(): 60.0,
+        (end_d - timedelta(days=30)).isoformat(): 62.0,
+        # Weigh-ins during active streak
+        (end_d - timedelta(days=13)).isoformat(): 64.5,
+        (end_d - timedelta(days=7)).isoformat(): 64.6,
+        (end_d - timedelta(days=1)).isoformat(): 64.7,
+    }
+
+    eb = _compute_energy_balance(nutrition, weights, end_d, display_days=30)
+    assert eb["sufficient_data"] is True
+    assert eb["weigh_ins"] == 3
+    assert 2100 <= eb["estimated_tdee_kcal"] <= 2500
+
+
+
 

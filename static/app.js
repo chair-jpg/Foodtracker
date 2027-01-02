@@ -3437,7 +3437,12 @@ function renderEnergyBalance(eb, days) {
   const ebContentEl = document.getElementById("eb-content");
   if (!eb || !ebMetaEl || !ebEmptyEl || !ebContentEl) return;
 
-  ebMetaEl.textContent = `${days}d · ${eb.food_days}d food · ${eb.weigh_ins} weigh-ins`;
+  const baseDays = eb.baseline_days || days;
+  if (eb.sufficient_data && days !== baseDays) {
+    ebMetaEl.textContent = `${days}d intake · ${baseDays}d trend (${eb.weigh_ins} weigh-ins)`;
+  } else {
+    ebMetaEl.textContent = `${baseDays}d · ${eb.food_days}d food · ${eb.weigh_ins} weigh-ins`;
+  }
   if (!eb.sufficient_data) {
     ebEmptyEl.classList.remove("hidden");
     ebContentEl.classList.add("hidden");
@@ -3490,8 +3495,8 @@ function renderEnergyBalance(eb, days) {
 
   const hintEl = document.getElementById("eb-hint");
   if (hintEl) {
-    if (days < 14 || eb.weigh_ins < 5) {
-      hintEl.textContent = "14–30d+ gives a steadier baseline.";
+    if (eb.confidence === "low") {
+      hintEl.textContent = "Early estimate — more weigh-ins over 2–4 weeks will sharpen this.";
       hintEl.classList.remove("hidden");
     } else {
       hintEl.classList.add("hidden");

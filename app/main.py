@@ -4,7 +4,9 @@ import base64
 import hashlib
 import hmac
 import logging
+import math
 import re
+import statistics
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from typing import Any
@@ -717,40 +719,198 @@ def update_goals(payload: GoalSettingsSchema, db: Session = Depends(get_db)):
 
 
 # ---------- Analytics & Curves ----------
-def _compute_energy_balance(daily_series: list[dict[str, Any]]) -> dict[str, Any]:
-    """Estimate maintenance (TDEE) and monthly weight rate via linear regression on weigh-ins."""
-    weight_points = [(idx, float(r["weight_kg"])) for idx, r in enumerate(daily_series) if r["weight_kg"] is not None]
-    all_kcal = [float(r["kcal"]) for r in daily_series if r["kcal"] is not None]
-    # Exclude partial/empty days (< 400 kcal) when fuller days exist so incomplete logs don't skew TDEE down
-    full_kcal = [k for k in all_kcal if k >= 400] or all_kcal
-    span_days = (weight_points[-1][0] - weight_points[0][0] + 1) if len(weight_points) >= 2 else 0
+def _compute_energy_balance(
+    nutrition_by_day: dict[str, dict[str, float]],
+    weight_by_day: dict[str, float],
+    end_date: date,
+    display_days: int,
+    max_lookback: int = 75,
+    half_life_days: float = 25.0,
+) -> dict[str, Any]:
+    """Estimate maintenance (TDEE) via recency-weighted cumulative energy balance.
 
-    if len(weight_points) < 3 or span_days < 5 or len(full_kcal) < 3:
+    Uses:
+    - Active food-logging streak (stops at >7 consecutive unlogged food days)
+    - Partial-day filtering (< max(400, 45% of median)) and local-median imputation
+    - Cumulative energy balance z_t = weight_t - sum(intake_{<t}) / 7700
+    - Theil-Sen initialization + Tukey biweight outlier rejection
+    - Exponential recency decay (smooth, no 30-day cliff jumps)
+    - Bayesian shrinkage toward a physiological TDEE prior (~34.5 kcal/kg)
+    """
+    kcal_per_kg = 7700.0
+    lookback = max(max_lookback, min(display_days, 90))
+
+    # 1. Collect food days in lookback and filter obvious partial logs
+    all_pos_food: dict[date, float] = {}
+    for i in range(lookback):
+        d = end_date - timedelta(days=i)
+        day_n = nutrition_by_day.get(d.isoformat())
+        if day_n and float(day_n["kcal"]) > 0:
+            all_pos_food[d] = float(day_n["kcal"])
+
+    raw_valid = {d: k for d, k in all_pos_food.items() if k >= 400.0}
+    if len(raw_valid) < 3:
+        raw_valid = all_pos_food
+
+    if len(raw_valid) < 3:
+        w_cnt = sum(1 for i in range(lookback) if (end_date - timedelta(days=i)).isoformat() in weight_by_day)
         return {
             "sufficient_data": False,
-            "food_days": len(full_kcal),
-            "weigh_ins": len(weight_points),
-            "span_days": span_days,
+            "food_days": len(raw_valid),
+            "weigh_ins": w_cnt,
+            "span_days": 0,
+            "baseline_days": lookback,
+            "display_days": display_days,
         }
 
-    n_w = len(weight_points)
-    mean_x = sum(x for x, _ in weight_points) / n_w
-    mean_y = sum(y for _, y in weight_points) / n_w
-    denom = sum((x - mean_x) ** 2 for x, _ in weight_points)
-    slope_kg_per_day = sum((x - mean_x) * (y - mean_y) for x, y in weight_points) / denom if denom > 0 else 0.0
+    med_all = statistics.median(raw_valid.values())
+    min_clean_kcal = max(400.0, 0.45 * med_all)
+    clean_food = {d: k for d, k in raw_valid.items() if k >= min_clean_kcal}
+    if len(clean_food) < 3:
+        clean_food = raw_valid
 
-    kcal_per_kg = 7700.0
-    avg_intake_kcal = sum(full_kcal) / len(full_kcal)
-    daily_balance_kcal = slope_kg_per_day * kcal_per_kg
-    estimated_tdee = avg_intake_kcal - daily_balance_kcal
+    # 2. Walk backward from end_date, stopping if we hit a food-logging gap > 7 consecutive days
+    streak_start = end_date
+    found_food = 0
+    gap = 0
+    for i in range(lookback):
+        d = end_date - timedelta(days=i)
+        if d in clean_food:
+            streak_start = d
+            found_food += 1
+            gap = 0
+        else:
+            gap += 1
+            if gap > 7 and found_food >= 3:
+                break
+
+    # Include up to 3 days before streak_start so an anchor weigh-in right before logging resumed counts
+    win_start = streak_start - timedelta(days=3)
+    n_days = (end_date - win_start).days + 1
+    dates = [win_start + timedelta(days=i) for i in range(n_days)]
+    streak_food = {d: clean_food[d] for d in dates if d in clean_food}
+
+    # 3. Impute isolated missed/partial days inside the active streak with local rolling median
+    streak_med = statistics.median(streak_food.values())
+    daily_intake: list[float] = []
+    for i, d in enumerate(dates):
+        if d in streak_food:
+            daily_intake.append(streak_food[d])
+        else:
+            near = [
+                streak_food[dates[j]]
+                for j in range(max(0, i - 5), min(n_days, i + 6))
+                if dates[j] in streak_food
+            ]
+            daily_intake.append(statistics.median(near) if near else streak_med)
+
+    # Cumulative intake in kg-equivalents eaten BEFORE day i's morning weigh-in
+    cum_kg: list[float] = [0.0] * n_days
+    acc = 0.0
+    for i in range(n_days):
+        cum_kg[i] = acc / kcal_per_kg
+        acc += daily_intake[i]
+
+    pts = [(i, float(weight_by_day[d.isoformat()]), cum_kg[i]) for i, d in enumerate(dates) if d.isoformat() in weight_by_day]
+    span_days = (pts[-1][0] - pts[0][0] + 1) if len(pts) >= 2 else 0
+
+    if len(pts) < 2 or span_days < 4 or len(streak_food) < 3:
+        return {
+            "sufficient_data": False,
+            "food_days": len(streak_food),
+            "weigh_ins": len(pts),
+            "span_days": span_days,
+            "baseline_days": n_days,
+            "display_days": display_days,
+        }
+
+    # 4. Pairwise Theil-Sen slope on z_i = y_i - cum_kg[i] = W0 - (TDEE/7700) * x_i
+    pair_slopes: list[float] = []
+    for a in range(len(pts)):
+        for b in range(a + 1, len(pts)):
+            dx = pts[b][0] - pts[a][0]
+            if dx >= 2:
+                dz = (pts[b][1] - pts[b][2]) - (pts[a][1] - pts[a][2])
+                pair_slopes.append(dz / dx)
+    if not pair_slopes:
+        for a in range(len(pts)):
+            for b in range(a + 1, len(pts)):
+                dx = pts[b][0] - pts[a][0]
+                if dx >= 1:
+                    dz = (pts[b][1] - pts[b][2]) - (pts[a][1] - pts[a][2])
+                    pair_slopes.append(dz / dx)
+
+    med_w = statistics.median(y for _, y, _ in pts)
+    tdee_prior = 34.5 * med_w
+    slope_z_prior = -tdee_prior / kcal_per_kg
+    lam_t = 165.0  # (7700 * 0.5 / 300)^2
+
+    init_slope_z = statistics.median(pair_slopes) if pair_slopes else slope_z_prior
+    intercept0 = statistics.median((y - ck) - init_slope_z * x for x, y, ck in pts)
+
+    # 5. Tukey biweight outlier weights + exponential recency decay
+    c_tukey = 1.2  # kg: spikes >= 1.2 kg off the energy-balance trend are zeroed out
+    rob_w: list[float] = []
+    for x, y, ck in pts:
+        r = abs((y - ck) - (intercept0 + init_slope_z * x))
+        if r >= c_tukey:
+            rob_w.append(0.0)
+        else:
+            u = 1.0 - (r / c_tukey) ** 2
+            rob_w.append(u * u)
+    if sum(rob_w) <= 0:
+        rob_w = [1.0] * len(pts)
+
+    decay = math.log(2.0) / half_life_days
+    max_x = n_days - 1
+    base_w = [math.exp(-decay * (max_x - x)) for x, _, _ in pts]
+    eff_w = [bw * rw for bw, rw in zip(base_w, rob_w)]
+    sw = sum(eff_w)
+    if sw <= 0:
+        eff_w = base_w
+        sw = sum(eff_w)
+
+    mx = sum(wi * x for wi, (x, _, _) in zip(eff_w, pts)) / sw
+    mz = sum(wi * (y - ck) for wi, (_, y, ck) in zip(eff_w, pts)) / sw
+    denom = sum(wi * (x - mx) ** 2 for wi, (x, _, _) in zip(eff_w, pts))
+    num = sum(wi * (x - mx) * ((y - ck) - mz) for wi, (x, y, ck) in zip(eff_w, pts))
+
+    # MAP shrinkage toward physiological TDEE prior (NOT toward slope=0)
+    slope_z = (num + lam_t * slope_z_prior) / (denom + lam_t)
+    estimated_tdee = max(800.0, -slope_z * kcal_per_kg)
+
+    # 6. Display-period average intake ("You Ate" ring stays tied to selected 7d/14d/30d/90d tab)
+    disp_start = end_date - timedelta(days=display_days - 1)
+    disp_clean = [clean_food[disp_start + timedelta(days=i)] for i in range(display_days) if (disp_start + timedelta(days=i)) in clean_food]
+    if not disp_clean:
+        disp_clean = [
+            float(nutrition_by_day[(disp_start + timedelta(days=i)).isoformat()]["kcal"])
+            for i in range(display_days)
+            if (disp_start + timedelta(days=i)).isoformat() in nutrition_by_day
+            and float(nutrition_by_day[(disp_start + timedelta(days=i)).isoformat()]["kcal"]) > 0
+        ]
+    avg_intake_kcal = (sum(disp_clean) / len(disp_clean)) if disp_clean else streak_med
+    daily_balance_kcal = avg_intake_kcal - estimated_tdee
+
+    # 7. Observed robust scale trend rate (using the same outlier & recency weights, damped when noisy)
+    my = sum(wi * y for wi, (_, y, _) in zip(eff_w, pts)) / sw
+    num_y = sum(wi * (x - mx) * (y - my) for wi, (x, y, _) in zip(eff_w, pts))
+    lam_w = 150.0
+    slope_kg_per_day = num_y / (denom + lam_w) if denom > 0 else 0.0
+
     surplus_0_5 = round(0.5 * kcal_per_kg / 30.0)
     surplus_1_0 = round(1.0 * kcal_per_kg / 30.0)
+    confidence = "high" if denom >= 400 else ("medium" if denom >= 120 else "low")
+    baseline_days = (end_date - streak_start).days + 1
 
     return {
         "sufficient_data": True,
-        "food_days": len(full_kcal),
-        "weigh_ins": n_w,
+        "food_days": len(streak_food),
+        "weigh_ins": len(pts),
         "span_days": span_days,
+        "baseline_days": baseline_days,
+        "display_days": display_days,
+        "confidence": confidence,
         "avg_intake_kcal": round(avg_intake_kcal),
         "estimated_tdee_kcal": round(estimated_tdee),
         "daily_balance_kcal": round(daily_balance_kcal),
@@ -768,8 +928,8 @@ def _compute_energy_balance(daily_series: list[dict[str, Any]]) -> dict[str, Any
 def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Depends(get_db)):
     end_date = date.today() - timedelta(days=1)
     start_date = end_date - timedelta(days=days - 1)
-    # Fetch extra 6 days before start_date so 7-day rolling averages are accurate from day 1
-    query_start = (start_date - timedelta(days=6)).isoformat()
+    # Fetch extra history so 7-day rolling averages and decoupled energy-balance lookback have full context
+    query_start = (end_date - timedelta(days=max(days + 6, 80))).isoformat()
     end_str = end_date.isoformat()
 
     log_rows = (
@@ -919,7 +1079,7 @@ def get_analytics(days: int = Query(default=30, ge=7, le=365), db: Session = Dep
             "avg_7d_water_ml": round(sum(period_water) / len(period_water)) if period_water else None,
         },
         "goals": GoalSettingsSchema.model_validate(goals).model_dump() if goals else None,
-        "energy_balance": _compute_energy_balance(daily_series),
+        "energy_balance": _compute_energy_balance(nutrition_by_day, weight_by_day, end_date, days),
     }
 
 
